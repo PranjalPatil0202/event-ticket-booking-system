@@ -110,3 +110,15 @@ it("require authentication for event search", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+it("filter events by a partial name regardless of case", async () => {
+  const marker = randomUUID();
+  const match = await seedEvent({ name: "Craft " + marker });
+  const other = await seedEvent({ name: "Other conference" });
+
+  const response = await getEvents(searchPath).query({ name: marker.toUpperCase() });
+
+  expect(response.status).toBe(200);
+  expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: other.id }));
+});
