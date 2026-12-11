@@ -1,9 +1,13 @@
+import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { createEventRecord } from "../repositories/event.repository.js";
 import type { EventCreationInput } from "../validators/event.validator.js";
 
-export function createEvent(details: EventCreationInput) {
+export async function createEvent(details: EventCreationInput) {
   if (details.dateTime.getTime() <= Date.now()) throw new InvalidEventDateError();
 
-  return createEventRecord(details);
+  const event = await createEventRecord(details);
+  if (!event) throw new DuplicateEventCodeError();
+
+  return event;
 }

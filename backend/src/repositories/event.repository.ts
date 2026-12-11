@@ -1,25 +1,33 @@
 import { prisma } from "../config/prisma.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import { Prisma } from "../generated/prisma/client.js";
 
 type NewEventRecord = Pick<
   Prisma.EventCreateInput,
   "eventCode" | "name" | "venue" | "category" | "dateTime" | "price" | "availableSeats"
 >;
 
-export function createEventRecord(data: NewEventRecord) {
-  return prisma.event.create({
-    data,
-    select: {
-      id: true,
-      eventCode: true,
-      name: true,
-      venue: true,
-      category: true,
-      dateTime: true,
-      price: true,
-      availableSeats: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+export async function createEventRecord(data: NewEventRecord) {
+  try {
+    return await prisma.event.create({
+      data,
+      select: {
+        id: true,
+        eventCode: true,
+        name: true,
+        venue: true,
+        category: true,
+        dateTime: true,
+        price: true,
+        availableSeats: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const target = error.meta?.target;
+      if (Array.isArray(target) && target.includes("eventCode")) return null;
+    }
+    throw error;
+  }
 }
