@@ -210,3 +210,12 @@ it("reject invalid URL encoding and NUL in search queries", async () => {
     expect(response.status, query).toBe(400);
   }
 });
+
+it("reject reversed date ranges", async () => {
+  const response = await getEvents(searchPath).query({
+    dateFrom: "2099-01-03T00:00:00Z",
+    dateTo: "2099-01-02T00:00:00Z",
+  });
+
+  expect(response.status).toBe(400);
+});
