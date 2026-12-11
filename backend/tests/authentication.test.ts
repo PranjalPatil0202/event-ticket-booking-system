@@ -176,3 +176,13 @@ it("passes the verified JWT identity to the protected endpoint", async () => {
   expect(response.status).toBe(200);
   expect(response.body.identity).toEqual({ userId, role: "USER" });
 });
+
+it("accepts a valid JWT with mixed-case Bearer spelling", async () => {
+  const token = signAccessToken({ id: userId, role: "ADMIN" });
+  const response = await request(createProtectedApp())
+    .get("/protected")
+    .set("Authorization", "bEaReR " + token);
+
+  expect(response.status).toBe(200);
+  expect(response.body.identity).toEqual({ userId, role: "ADMIN" });
+});
