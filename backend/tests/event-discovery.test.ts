@@ -1,0 +1,68 @@
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import app from "../src/app.js";
+import { prisma } from "../src/config/prisma.js";
+import type { Prisma } from "../src/generated/prisma/client.js";
+import type { Role } from "../src/generated/prisma/enums.js";
+import { signAccessToken } from "../src/utils/jwt.js";
+
+const now = new Date("2099-01-01T00:00:00.000Z");
+const upcoming = new Date("2099-01-02T00:00:00.000Z");
+const listPath = "/api/events";
+const searchPath = "/api/events/search";
+const fixtureIds = new Set<string>();
+let verified = false;
+
+beforeAll(async () => {
+  const [database] = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT current_database() AS name
+  `;
+  if (database?.name !== "event_ticket_booking_test") {
+    throw new Error("Event discovery fixtures require the dedicated test database");
+  }
+  verified = true;
+});
+
+beforeEach(() => vi.setSystemTime(now));
+
+afterEach(async () => {
+  vi.useRealTimers();
+  if (!verified || !fixtureIds.size) return;
+
+  const where = { id: { in: [...fixtureIds] } };
+  await prisma.event.deleteMany({ where });
+  expect(await prisma.event.count({ where })).toBe(0);
+  fixtureIds.clear();
+});
+
+afterAll(() => prisma.$disconnect());
+
+async function seedEvent(overrides: Partial<Prisma.EventCreateInput> = {}) {
+  const event = await prisma.event.create({
+    data: {
+      eventCode: "DISCOVERY-" + randomUUID().toUpperCase(),
+      name: "Craft Conference",
+      venue: "Town Hall",
+      category: "Technology",
+      dateTime: upcoming,
+      price: "25.50",
+      availableSeats: 12,
+      ...overrides,
+    },
+  });
+  fixtureIds.add(event.id);
+  return event;
+}
+
+function getEvents(path: string, role: Role = "USER") {
+  const token = signAccessToken({ id: randomUUID(), role });
+  return request(app).get(path).set("Authorization", "Bearer " + token);
+}
+
+it("requires authentication for event listing", async () => {
+  const response = await request(app).get(listPath);
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
+});
