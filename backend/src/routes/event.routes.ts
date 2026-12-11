@@ -9,6 +9,7 @@ export const eventRouter = Router();
 
 eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create);
 eventRouter.get("/", authenticate, list);
+eventRouter.get("/search", authenticate, list);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof DuplicateEventCodeError) {
