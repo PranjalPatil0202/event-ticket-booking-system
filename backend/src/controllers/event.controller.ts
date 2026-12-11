@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { createEvent, listUpcomingEvents } from "../services/event.service.js";
-import { eventCreationSchema, eventSearchSchema } from "../validators/event.validator.js";
+import { eventCreationSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
 export const create: RequestHandler = async (req, res) => {
   const input = eventCreationSchema.safeParse(req.body);
@@ -17,7 +17,12 @@ function serializeEvent<T extends { price: { toFixed(places: number): string } }
   return { ...event, price: event.price.toFixed(2) };
 }
 
-export const list: RequestHandler = async (_req, res) => {
+export const list: RequestHandler = async (req, res) => {
+  if (!eventListingSchema.safeParse(req.query).success) {
+    res.status(400).json({ error: "Invalid event listing query." });
+    return;
+  }
+
   res.json((await listUpcomingEvents()).map(serializeEvent));
 };
 
