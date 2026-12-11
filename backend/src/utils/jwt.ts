@@ -12,6 +12,10 @@ function getJwtSecret() {
   return secret;
 }
 
+export function verifyAccessToken(token: string) {
+  return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+}
+
 export function signAccessToken({ id, role }: { id: string; role: Role }) {
   return jwt.sign({ role }, getJwtSecret(), {
     algorithm: "HS256",
