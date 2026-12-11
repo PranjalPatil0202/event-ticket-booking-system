@@ -41,7 +41,7 @@ function containsIgnoringCase(value: string | undefined): Prisma.StringFilter | 
 export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
   return prisma.event.findMany({
     where: {
-      dateTime: { gt: now },
+      dateTime: { gt: now, gte: filters.dateFrom, lte: filters.dateTo },
       name: containsIgnoringCase(filters.name),
       venue: containsIgnoringCase(filters.venue),
       category: containsIgnoringCase(filters.category),
