@@ -228,3 +228,13 @@ it("rejects an event code that duplicates a normalized stored code", async () =>
   expect(response.status).toBe(409);
   expect(response.body).toEqual({ error: "Event code is already registered." });
 });
+
+it("persists one event when concurrent requests submit the same normalized code", async () => {
+  const details = eventDetails();
+  const duplicate = { ...details, eventCode: " " + details.eventCode.toLowerCase() + " " };
+
+  const responses = await Promise.all([postEvent(details), postEvent(duplicate)]);
+
+  expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+  expect(await prisma.event.count({ where: { eventCode: details.eventCode } })).toBe(1);
+});
