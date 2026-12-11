@@ -44,6 +44,7 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
       dateTime: { gt: now },
       name: containsIgnoringCase(filters.name),
       venue: containsIgnoringCase(filters.venue),
+      category: containsIgnoringCase(filters.category),
     },
     orderBy: [{ dateTime: "asc" }, { id: "asc" }],
   });
