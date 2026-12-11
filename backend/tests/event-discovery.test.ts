@@ -144,3 +144,20 @@ it("filter events by partial category regardless of case", async () => {
   expect(response.status).toBe(200);
   expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
 });
+
+it("filter events by inclusive date bounds", async () => {
+  const dateFrom = "2099-01-02T00:00:00.000Z";
+  const dateTo = "2099-01-03T00:00:00.000Z";
+  const lower = await seedEvent({ dateTime: new Date(dateFrom) });
+  const upper = await seedEvent({ dateTime: new Date(dateTo) });
+  const outside = await seedEvent({ dateTime: new Date("2099-01-04T00:00:00Z") });
+  const earlier = await seedEvent({ dateTime: new Date("2099-01-01T01:00:00Z") });
+
+  const response = await getEvents(searchPath).query({ dateFrom, dateTo });
+
+  expect(response.status).toBe(200);
+  expect(response.body).toContainEqual(expect.objectContaining({ id: lower.id }));
+  expect(response.body).toContainEqual(expect.objectContaining({ id: upper.id }));
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: outside.id }));
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: earlier.id }));
+});
