@@ -176,3 +176,22 @@ it("creates a valid event as an ADMIN", async () => {
     updatedAt: expect.any(String),
   });
 });
+
+it("persists the created event and exact monetary value in PostgreSQL", async () => {
+  const details = eventDetails();
+
+  const response = await postEvent(details);
+  const stored = await prisma.event.findUnique({ where: { eventCode: details.eventCode } });
+
+  expect(response.status).toBe(201);
+  expect(stored).toMatchObject({
+    id: response.body.id,
+    eventCode: details.eventCode,
+    name: details.name,
+    venue: details.venue,
+    category: details.category,
+    dateTime: new Date(details.dateTime),
+    availableSeats: details.availableSeats,
+  });
+  expect(stored?.price.toFixed(2)).toBe("1250.50");
+});
