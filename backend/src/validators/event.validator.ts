@@ -11,5 +11,5 @@ export const eventCreationSchema = z.object({
   price: z.string().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/, {
     error: "Price must be a nonnegative decimal string with at most ten integer and two fractional digits.",
   }),
-  availableSeats: z.number().nonnegative(),
+  availableSeats: z.int32().nonnegative(),
 });
