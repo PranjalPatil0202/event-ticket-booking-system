@@ -1,4 +1,5 @@
 import express from "express";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { expect, it } from "vitest";
 import { authenticate } from "../src/middleware/authentication.middleware.js";
@@ -57,6 +58,30 @@ it("rejects a malformed JWT with a generic authentication error", async () => {
   const response = await request(app)
     .get("/protected")
     .set("Authorization", "Bearer not-a-jwt");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authentication token." });
+});
+
+const userId = "b6c06bd1-528d-41df-af1f-6b5d82bc9081";
+
+function testSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("Expected JWT_SECRET from .env.test");
+  return secret;
+}
+
+function requestWithToken(token: string) {
+  return request(createProtectedApp()).get("/protected").set("Authorization", "Bearer " + token);
+}
+
+it("rejects a JWT signed with a different secret", async () => {
+  const token = jwt.sign({ sub: userId, role: "USER" }, "wrong-secret-for-jwt-tests-only", {
+    algorithm: "HS256",
+    expiresIn: 3600,
+  });
+
+  const response = await requestWithToken(token);
 
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authentication token." });
