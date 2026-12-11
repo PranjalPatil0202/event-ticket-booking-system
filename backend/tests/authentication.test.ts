@@ -270,3 +270,13 @@ it("rejects a tab in place of a Bearer separator space", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authorization header." });
 });
+
+it("rejects multiple Authorization fields even when one JWT is valid", async () => {
+  const token = signAccessToken({ id: userId, role: "USER" });
+  const response = await request(createProtectedApp())
+    .get("/protected")
+    .set({ Authorization: ["Bearer " + token, "Bearer another-token"] });
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authorization header." });
+});
