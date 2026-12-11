@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import type { Role } from "../generated/prisma/enums.js";
+import { Role } from "../generated/prisma/enums.js";
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -15,6 +15,7 @@ function getJwtSecret() {
 
 const accessTokenClaims = z.object({
   sub: z.uuid(),
+  role: z.enum(Role),
 });
 
 export function verifyAccessToken(token: string) {
