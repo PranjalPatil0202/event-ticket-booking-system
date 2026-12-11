@@ -62,3 +62,17 @@ it("requires authentication to create an event", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+function postEvent(details: object, role: Role = "ADMIN") {
+  const token = signAccessToken({ id: randomUUID(), role });
+  return request(app).post(eventsPath).set("Authorization", "Bearer " + token).send(details);
+}
+
+it("forbids a USER from creating an event", async () => {
+  const details = eventDetails();
+
+  const response = await postEvent(details, "USER");
+
+  expect(response.status).toBe(403);
+  expect(response.body).toEqual({ error: "Forbidden." });
+});
