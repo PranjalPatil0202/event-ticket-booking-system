@@ -146,3 +146,18 @@ it("rejects fractional and out-of-range available seats", async () => {
     expect(response.status, String(availableSeats)).toBe(400);
   }
 });
+
+it("rejects unexpected and system-managed creation fields", async () => {
+  const unsupportedFields = [
+    { id: randomUUID() },
+    { createdAt: currentTime.toISOString() },
+    { updatedAt: currentTime.toISOString() },
+    { role: "ADMIN" },
+  ];
+
+  for (const extra of unsupportedFields) {
+    const response = await postEvent({ ...eventDetails(), ...extra });
+
+    expect(response.status, Object.keys(extra)[0]).toBe(400);
+  }
+});
