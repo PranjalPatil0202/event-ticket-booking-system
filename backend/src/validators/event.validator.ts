@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const requiredText = z.string().trim().min(1);
 
-export const eventCreationSchema = z.object({
+export const eventCreationSchema = z.strictObject({
   eventCode: requiredText,
   name: requiredText,
   venue: requiredText,
