@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Prisma } from "../generated/prisma/client.js";
 
 const requiredText = z.string().trim().min(1);
 const eventDateTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
@@ -27,6 +28,8 @@ export const eventSearchSchema = z.strictObject({
   dateTo: eventDateTime.optional(),
   minPrice: eventPrice.optional(),
   maxPrice: eventPrice.optional(),
-}).refine(({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateFrom <= dateTo);
+}).refine(({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateFrom <= dateTo)
+  .refine(({ minPrice, maxPrice }) =>
+    minPrice === undefined || maxPrice === undefined || new Prisma.Decimal(minPrice).lte(maxPrice));
 
 export type EventSearchInput = z.infer<typeof eventSearchSchema>;
