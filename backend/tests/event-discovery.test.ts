@@ -183,3 +183,14 @@ it("filter events by inclusive maxPrice", async () => {
   expect(response.body).toContainEqual(expect.objectContaining({ id: boundary.id, price: "25.50" }));
   expect(response.body).not.toContainEqual(expect.objectContaining({ id: outside.id }));
 });
+
+it("match SQL wildcard characters literally", async () => {
+  const marker = randomUUID();
+  const literal = await seedEvent({ name: marker + "A%_Z" });
+  await seedEvent({ name: marker + "ABZ" });
+
+  const response = await getEvents(searchPath).query({ name: marker + "A%_Z" });
+
+  expect(response.status).toBe(200);
+  expect(response.body.map((event: { id: string }) => event.id)).toEqual([literal.id]);
+});
