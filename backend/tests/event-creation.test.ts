@@ -195,3 +195,12 @@ it("persists the created event and exact monetary value in PostgreSQL", async ()
   });
   expect(stored?.price.toFixed(2)).toBe("1250.50");
 });
+
+it("rejects event creation at or before the current instant", async () => {
+  for (const time of [currentTime.getTime(), currentTime.getTime() - 1]) {
+    const response = await postEvent({ ...eventDetails(), dateTime: new Date(time).toISOString() });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Event start time must be in the future." });
+  }
+});
