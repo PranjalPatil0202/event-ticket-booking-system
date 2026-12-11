@@ -110,3 +110,17 @@ it("rejects a correctly signed JWT using an unsupported algorithm", async () => 
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authentication token." });
 });
+
+it("rejects JWTs with a missing or invalid subject", async () => {
+  for (const sub of [undefined, "invalid-user-id"]) {
+    const token = jwt.sign({ sub, role: "USER" }, testSecret(), {
+      algorithm: "HS256",
+      expiresIn: 3600,
+    });
+
+    const response = await requestWithToken(token);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Invalid authentication token." });
+  }
+});
