@@ -66,3 +66,18 @@ it("requires authentication for event listing", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+it("return strictly upcoming events including sold-out events", async () => {
+  const past = await seedEvent({ dateTime: new Date(now.getTime() - 1) });
+  const started = await seedEvent({ dateTime: now });
+  const future = await seedEvent({ availableSeats: 0 });
+
+  const response = await getEvents(listPath);
+
+  expect(response.status).toBe(200);
+  expect(response.body).toContainEqual(expect.objectContaining({
+    id: future.id, availableSeats: 0, price: "25.50", dateTime: upcoming.toISOString(),
+  }));
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: past.id }));
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: started.id }));
+});
