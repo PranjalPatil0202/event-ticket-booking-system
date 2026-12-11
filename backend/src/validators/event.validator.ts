@@ -7,7 +7,7 @@ export const eventCreationSchema = z.object({
   name: requiredText,
   venue: requiredText,
   category: requiredText,
-  dateTime: z.string(),
+  dateTime: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
   price: z.string(),
   availableSeats: z.number(),
 });
