@@ -14,3 +14,17 @@ it("test_user_cannot_access_protected_route_without_token", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+it("test_user_cannot_access_protected_route_with_unsupported_authentication_scheme", async () => {
+  const app = express();
+  app.get("/protected", authenticate, (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app)
+    .get("/protected")
+    .set("Authorization", "Basic abc123");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authorization header." });
+});
