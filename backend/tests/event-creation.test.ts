@@ -238,3 +238,10 @@ it("persists one event when concurrent requests submit the same normalized code"
   expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
   expect(await prisma.event.count({ where: { eventCode: details.eventCode } })).toBe(1);
 });
+
+it("accepts a zero-price event and returns a fixed-scale price", async () => {
+  const response = await postEvent({ ...eventDetails(), price: "0" });
+
+  expect(response.status).toBe(201);
+  expect(response.body.price).toBe("0.00");
+});
