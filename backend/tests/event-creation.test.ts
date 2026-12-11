@@ -138,3 +138,11 @@ it("rejects negative available seats", async () => {
 
   expect(response.status).toBe(400);
 });
+
+it("rejects fractional and out-of-range available seats", async () => {
+  for (const availableSeats of [1.5, 2_147_483_648]) {
+    const response = await postEvent({ ...eventDetails(), availableSeats });
+
+    expect(response.status, String(availableSeats)).toBe(400);
+  }
+});
