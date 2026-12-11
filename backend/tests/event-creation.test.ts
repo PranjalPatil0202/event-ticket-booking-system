@@ -161,3 +161,18 @@ it("rejects unexpected and system-managed creation fields", async () => {
     expect(response.status, Object.keys(extra)[0]).toBe(400);
   }
 });
+
+it("creates a valid event as an ADMIN", async () => {
+  const details = eventDetails();
+
+  const response = await postEvent(details);
+
+  expect(response.status).toBe(201);
+  expect(response.body).toEqual({
+    ...details,
+    id: expect.any(String),
+    dateTime: "2035-01-02T11:00:00.000Z",
+    createdAt: expect.any(String),
+    updatedAt: expect.any(String),
+  });
+});
