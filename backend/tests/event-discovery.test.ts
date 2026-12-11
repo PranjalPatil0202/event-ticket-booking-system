@@ -81,3 +81,16 @@ it("return strictly upcoming events including sold-out events", async () => {
   expect(response.body).not.toContainEqual(expect.objectContaining({ id: past.id }));
   expect(response.body).not.toContainEqual(expect.objectContaining({ id: started.id }));
 });
+
+it("order upcoming events by start time then ID", async () => {
+  const later = await seedEvent({ dateTime: new Date("2099-01-03T00:00:00Z") });
+  const higher = await seedEvent({ id: "ffffffff-ffff-4fff-afff-ffffffffffff" });
+  const lower = await seedEvent({ id: "00000000-0000-4000-8000-000000000001" });
+
+  const response = await getEvents(listPath, "ADMIN");
+
+  expect(response.status).toBe(200);
+  const ids = [lower.id, higher.id, later.id];
+  expect(response.body.filter((event: { id: string }) => ids.includes(event.id))
+    .map((event: { id: string }) => event.id)).toEqual(ids);
+});
