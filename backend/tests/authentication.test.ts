@@ -3,11 +3,13 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { expect, it } from "vitest";
 import { authenticate } from "../src/middleware/authentication.middleware.js";
+import { signAccessToken } from "../src/utils/jwt.js";
 
 function createProtectedApp() {
   const app = express();
-  app.get("/protected", authenticate, (_req, res) => {
-    res.sendStatus(200);
+  app.get("/protected", authenticate, (req, res) => {
+    const identity = "auth" in req ? req.auth : undefined;
+    res.json({ identity });
   });
   return app;
 }
@@ -161,4 +163,16 @@ it("rejects JWTs with missing or invalid issuance and expiration claims", async 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ error: "Invalid authentication token." });
   }
+});
+
+it("passes the verified JWT identity to the protected endpoint", async () => {
+  const token = signAccessToken({ id: userId, role: "USER" });
+  const response = await request(createProtectedApp())
+    .get("/protected")
+    .set("Authorization", "Bearer " + token)
+    .set("X-User-Id", "someone-else")
+    .set("X-Role", "ADMIN");
+
+  expect(response.status).toBe(200);
+  expect(response.body.identity).toEqual({ userId, role: "USER" });
 });
