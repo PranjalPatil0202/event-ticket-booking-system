@@ -218,3 +218,12 @@ it("denies admin access to an authenticated USER even with a forged role header"
   expect(response.status).toBe(403);
   expect(response.body).toEqual({ error: "Forbidden." });
 });
+
+it("allows an authenticated ADMIN to reach the admin endpoint", async () => {
+  const token = signAccessToken({ id: userId, role: "ADMIN" });
+  const response = await request(createAdminApp())
+    .get("/admin")
+    .set("Authorization", "Bearer " + token);
+
+  expect(response.status).toBe(200);
+});
