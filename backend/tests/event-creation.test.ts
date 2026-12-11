@@ -100,3 +100,11 @@ it("rejects empty or whitespace-only required event text", async () => {
     }
   }
 });
+
+it("rejects invalid event date-time strings", async () => {
+  for (const dateTime of ["not-a-date", "2035-02-30T10:00:00Z", "2035-01-02T10:00:00"]) {
+    const response = await postEvent({ ...eventDetails(), dateTime });
+
+    expect(response.status).toBe(400);
+  }
+});
