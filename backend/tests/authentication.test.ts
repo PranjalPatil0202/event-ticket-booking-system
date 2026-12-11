@@ -124,3 +124,17 @@ it("rejects JWTs with a missing or invalid subject", async () => {
     expect(response.body).toEqual({ error: "Invalid authentication token." });
   }
 });
+
+it("rejects JWTs with a missing or unsupported role", async () => {
+  for (const role of [undefined, "OWNER"]) {
+    const token = jwt.sign({ sub: userId, role }, testSecret(), {
+      algorithm: "HS256",
+      expiresIn: 3600,
+    });
+
+    const response = await requestWithToken(token);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Invalid authentication token." });
+  }
+});
