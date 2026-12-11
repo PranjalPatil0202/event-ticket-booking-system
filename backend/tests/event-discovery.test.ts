@@ -219,3 +219,9 @@ it("reject reversed date ranges", async () => {
 
   expect(response.status).toBe(400);
 });
+
+it("reject reversed price ranges", async () => {
+  const response = await getEvents(searchPath).query({ minPrice: "10.01", maxPrice: "9.99" });
+
+  expect(response.status).toBe(400);
+});
