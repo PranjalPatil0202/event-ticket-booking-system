@@ -1,0 +1,16 @@
+import express from "express";
+import request from "supertest";
+import { expect, it } from "vitest";
+import { authenticate } from "../src/middleware/authentication.middleware.js";
+
+it("test_user_cannot_access_protected_route_without_token", async () => {
+  const app = express();
+  app.get("/protected", authenticate, (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app).get("/protected");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
+});
