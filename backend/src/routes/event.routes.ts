@@ -1,5 +1,5 @@
 import express, { Router, type ErrorRequestHandler } from "express";
-import { create } from "../controllers/event.controller.js";
+import { create, list } from "../controllers/event.controller.js";
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { authenticate } from "../middleware/authentication.middleware.js";
@@ -8,7 +8,7 @@ import { requireRole } from "../middleware/authorization.middleware.js";
 export const eventRouter = Router();
 
 eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create);
-eventRouter.get("/", authenticate, (_req, res) => { res.sendStatus(501); });
+eventRouter.get("/", authenticate, list);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof DuplicateEventCodeError) {

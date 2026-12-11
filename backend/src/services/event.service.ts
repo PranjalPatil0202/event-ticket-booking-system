@@ -1,6 +1,6 @@
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
-import { createEventRecord } from "../repositories/event.repository.js";
+import { createEventRecord, findUpcomingEvents } from "../repositories/event.repository.js";
 import type { EventCreationInput } from "../validators/event.validator.js";
 
 export async function createEvent(details: EventCreationInput) {
@@ -10,4 +10,8 @@ export async function createEvent(details: EventCreationInput) {
   if (!event) throw new DuplicateEventCodeError();
 
   return event;
+}
+
+export function listUpcomingEvents() {
+  return findUpcomingEvents(new Date());
 }

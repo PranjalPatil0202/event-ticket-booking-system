@@ -31,3 +31,7 @@ export async function createEventRecord(data: NewEventRecord) {
     throw error;
   }
 }
+
+export function findUpcomingEvents(now: Date) {
+  return prisma.event.findMany({ where: { dateTime: { gt: now } } });
+}
