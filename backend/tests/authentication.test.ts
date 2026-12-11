@@ -227,3 +227,10 @@ it("allows an authenticated ADMIN to reach the admin endpoint", async () => {
 
   expect(response.status).toBe(200);
 });
+
+it("rejects a missing token before admin authorization", async () => {
+  const response = await request(createAdminApp()).get("/admin");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
+});
