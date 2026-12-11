@@ -260,3 +260,13 @@ it("fails closed without exposing JWT configuration errors", async () => {
     vi.unstubAllEnvs();
   }
 });
+
+it("rejects a tab in place of a Bearer separator space", async () => {
+  const token = signAccessToken({ id: userId, role: "USER" });
+  const response = await request(createProtectedApp())
+    .get("/protected")
+    .set("Authorization", "Bearer\t" + token);
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authorization header." });
+});
