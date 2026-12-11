@@ -1,5 +1,6 @@
 import express, { Router, type ErrorRequestHandler } from "express";
 import { create } from "../controllers/event.controller.js";
+import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { authenticate } from "../middleware/authentication.middleware.js";
 import { requireRole } from "../middleware/authorization.middleware.js";
 
@@ -8,6 +9,11 @@ export const eventRouter = Router();
 eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof InvalidEventDateError) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+
   if (error instanceof Error && "type" in error) {
     if (error.type === "entity.parse.failed") {
       res.status(400).json({ error: "Request body must be valid JSON." });
