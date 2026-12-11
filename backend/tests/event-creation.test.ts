@@ -1,0 +1,64 @@
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import app from "../src/app.js";
+import { prisma } from "../src/config/prisma.js";
+import type { Role } from "../src/generated/prisma/enums.js";
+import { signAccessToken } from "../src/utils/jwt.js";
+
+const eventsPath = "/api/events";
+const currentTime = new Date("2035-01-01T12:00:00.000Z");
+const fixtureCodes = new Set<string>();
+let testDatabaseVerified = false;
+
+beforeAll(async () => {
+  const [database] = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT current_database() AS name
+  `;
+  if (database?.name !== "event_ticket_booking_test") {
+    throw new Error("Event fixtures require the dedicated test database");
+  }
+  testDatabaseVerified = true;
+});
+
+beforeEach(() => {
+  vi.setSystemTime(currentTime);
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  if (!testDatabaseVerified || fixtureCodes.size === 0) return;
+
+  const where = { eventCode: { in: [...fixtureCodes] } };
+  await prisma.event.deleteMany({ where });
+  expect(await prisma.event.count({ where })).toBe(0);
+  fixtureCodes.clear();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+function eventDetails() {
+  const eventCode = "EVT-" + randomUUID().toUpperCase();
+  fixtureCodes.add(eventCode);
+
+  return {
+    eventCode,
+    name: "Craft Conference",
+    venue: "Auditorium",
+    category: "Technology",
+    dateTime: "2035-01-02T16:30:00+05:30",
+    price: "1250.50",
+    availableSeats: 120,
+  };
+}
+
+it("requires authentication to create an event", async () => {
+  const details = eventDetails();
+
+  const response = await request(app).post(eventsPath).send(details);
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
+});
