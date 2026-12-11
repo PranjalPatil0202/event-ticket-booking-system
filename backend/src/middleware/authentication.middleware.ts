@@ -7,8 +7,8 @@ export const authenticate: RequestHandler = (req, res, next) => {
     return;
   }
 
-  const [scheme] = authorization.split(/\s+/, 1);
-  if (scheme.toLowerCase() !== "bearer") {
+  const [scheme, token] = authorization.split(/\s+/);
+  if (scheme.toLowerCase() !== "bearer" || !token) {
     res.status(401).json({ error: "Invalid authorization header." });
     return;
   }
