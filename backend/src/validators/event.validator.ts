@@ -1,10 +1,12 @@
 import { z } from "zod";
 
+const requiredText = z.string().trim().min(1);
+
 export const eventCreationSchema = z.object({
-  eventCode: z.string(),
-  name: z.string(),
-  venue: z.string(),
-  category: z.string(),
+  eventCode: requiredText,
+  name: requiredText,
+  venue: requiredText,
+  category: requiredText,
   dateTime: z.string(),
   price: z.string(),
   availableSeats: z.number(),
