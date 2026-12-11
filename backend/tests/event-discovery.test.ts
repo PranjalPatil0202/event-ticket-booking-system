@@ -231,3 +231,19 @@ it("reject query parameters on the unfiltered listing", async () => {
 
   expect(response.status).toBe(400);
 });
+
+it("combine search filters and retain only upcoming matches", async () => {
+  const marker = randomUUID();
+  const match = await seedEvent({ name: marker, availableSeats: 0 });
+  await seedEvent({ name: marker, venue: "Elsewhere" });
+  await seedEvent({ name: marker, category: "Sports" });
+  await seedEvent({ name: marker, price: "25.51" });
+  await seedEvent({ name: marker, dateTime: now });
+
+  const response = await getEvents(searchPath).query({
+    name: marker, venue: "hall", category: "tech", minPrice: "25.50", maxPrice: "25.50",
+  });
+
+  expect(response.status).toBe(200);
+  expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
+});
