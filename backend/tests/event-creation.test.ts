@@ -108,3 +108,11 @@ it("rejects invalid event date-time strings", async () => {
     expect(response.status).toBe(400);
   }
 });
+
+it("rejects negative and non-decimal prices", async () => {
+  for (const price of ["-0.01", "NaN", "1e2"]) {
+    const response = await postEvent({ ...eventDetails(), price });
+
+    expect(response.status, String(price)).toBe(400);
+  }
+});
