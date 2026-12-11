@@ -116,3 +116,11 @@ it("rejects negative and non-decimal prices", async () => {
     expect(response.status, String(price)).toBe(400);
   }
 });
+
+it("rejects prices with more than two fractional digits", async () => {
+  for (const price of ["0.001", "10.120"]) {
+    const response = await postEvent({ ...eventDetails(), price });
+
+    expect(response.status, String(price)).toBe(400);
+  }
+});
