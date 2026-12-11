@@ -8,8 +8,8 @@ export const eventCreationSchema = z.object({
   venue: requiredText,
   category: requiredText,
   dateTime: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
-  price: z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/, {
-    error: "Price must be a nonnegative decimal string.",
+  price: z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/, {
+    error: "Price must be a nonnegative decimal string with at most two decimal places.",
   }),
   availableSeats: z.number(),
 });
