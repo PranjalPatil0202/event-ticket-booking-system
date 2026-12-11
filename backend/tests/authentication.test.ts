@@ -40,3 +40,17 @@ it("rejects a Bearer header without a token", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authorization header." });
 });
+
+it("rejects a Bearer header with additional token values", async () => {
+  const app = express();
+  app.get("/protected", authenticate, (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app)
+    .get("/protected")
+    .set("Authorization", "Bearer abc123 unexpected");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authorization header." });
+});
