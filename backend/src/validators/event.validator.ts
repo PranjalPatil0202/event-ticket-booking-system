@@ -26,6 +26,7 @@ export const eventSearchSchema = z.object({
   dateFrom: eventDateTime.optional(),
   dateTo: eventDateTime.optional(),
   minPrice: eventPrice.optional(),
+  maxPrice: eventPrice.optional(),
 });
 
 export type EventSearchInput = z.infer<typeof eventSearchSchema>;

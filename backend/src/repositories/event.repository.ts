@@ -45,7 +45,7 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
       name: containsIgnoringCase(filters.name),
       venue: containsIgnoringCase(filters.venue),
       category: containsIgnoringCase(filters.category),
-      price: { gte: filters.minPrice },
+      price: { gte: filters.minPrice, lte: filters.maxPrice },
     },
     orderBy: [{ dateTime: "asc" }, { id: "asc" }],
   });
