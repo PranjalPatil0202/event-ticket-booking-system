@@ -1,5 +1,6 @@
 import express, { Router, type ErrorRequestHandler } from "express";
 import { login, register } from "../controllers/auth.controller.js";
+import { InvalidCredentialsError } from "../exceptions/invalid-credentials.error.js";
 
 export const authRouter = Router();
 
@@ -7,6 +8,11 @@ authRouter.post("/register", express.json(), register);
 authRouter.post("/login", express.json(), login);
 
 const handleAuthError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof InvalidCredentialsError) {
+    res.status(401).json({ error: error.message });
+    return;
+  }
+
   if (error instanceof Error && "type" in error) {
     if (error.type === "entity.parse.failed") {
       res.status(400).json({ error: "Request body must be valid JSON." });

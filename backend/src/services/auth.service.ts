@@ -1,4 +1,5 @@
 import bcrypt, { hash } from "bcryptjs";
+import { InvalidCredentialsError } from "../exceptions/invalid-credentials.error.js";
 import { createUser, findUserForAuthentication } from "../repositories/user.repository.js";
 import type { LoginInput, RegistrationInput } from "../validators/auth.validator.js";
 
@@ -16,7 +17,7 @@ export async function verifyCredentials({ email, password }: LoginInput) {
   const user = await findUserForAuthentication(email);
   const matches = await bcrypt.compare(password, user?.passwordHash ?? dummyPasswordHash);
 
-  if (!user || !matches) return null;
+  if (!user || !matches) throw new InvalidCredentialsError();
 
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }

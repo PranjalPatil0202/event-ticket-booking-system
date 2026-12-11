@@ -29,10 +29,6 @@ export const login: RequestHandler = async (req, res) => {
   }
 
   const user = await verifyCredentials(input.data);
-  if (!user) {
-    res.status(401).json({ error: "Invalid email or password." });
-    return;
-  }
 
   const token = signAccessToken(user);
   res.status(200).json({ token, user });
