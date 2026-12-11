@@ -138,3 +138,27 @@ it("rejects JWTs with a missing or unsupported role", async () => {
     expect(response.body).toEqual({ error: "Invalid authentication token." });
   }
 });
+
+it("rejects JWTs with missing or invalid issuance and expiration claims", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = [
+    { iat: now },
+    { exp: now + 3600, iat: -1 },
+    { exp: now + 3600.5, iat: now },
+    { exp: now + 60, iat: now + 60 },
+    { exp: now + 3600, iat: now + 300 },
+    { exp: now + 3600 },
+  ];
+
+  for (const timing of claims) {
+    const token = jwt.sign({ sub: userId, role: "USER", ...timing }, testSecret(), {
+      algorithm: "HS256",
+      noTimestamp: timing.iat === undefined,
+    });
+
+    const response = await requestWithToken(token);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Invalid authentication token." });
+  }
+});
