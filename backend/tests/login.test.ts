@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { hash } from "bcryptjs";
+import bcrypt, { hash } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/config/prisma.js";
 import type { Role } from "../src/generated/prisma/enums.js";
@@ -198,5 +198,58 @@ describe("POST /api/auth/login", () => {
     });
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe("login validation and security", () => {
+  it("rejects unexpected fields", async () => {
+    const response = await request(app).post(loginPath).send({
+      email: user.email,
+      password,
+      unexpected: true,
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("accepts the 72-byte password for its registered user", async () => {
+    const response = await request(app).post(loginPath).send({
+      email: boundaryUser.email,
+      password: bcryptBoundary,
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ["a missing JWT secret", "JWT_SECRET", undefined],
+    ["a short JWT secret", "JWT_SECRET", "short-test-value"],
+    ["an invalid token lifetime", "JWT_EXPIRES_IN", "2h"],
+  ] as const)("fails closed with %s", async (_scenario, key, value) => {
+    vi.stubEnv(key, value);
+    try {
+      const response = await request(app).post(loginPath).send({ email: user.email, password });
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({ error: "Internal server error." });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("performs a bcrypt comparison at the registration work factor for an unknown email", async () => {
+    const compare = vi.spyOn(bcrypt, "compare");
+    const email = `login-${randomUUID()}@example.com`;
+
+    try {
+      const response = await request(app).post(loginPath).send({ email, password });
+
+      expect(response.status).toBe(401);
+      expect(compare).toHaveBeenCalledExactlyOnceWith(password, expect.any(String));
+      const [, dummyHash] = compare.mock.calls[0]!;
+      expect(bcrypt.getRounds(dummyHash)).toBe(12);
+    } finally {
+      compare.mockRestore();
+    }
   });
 });
