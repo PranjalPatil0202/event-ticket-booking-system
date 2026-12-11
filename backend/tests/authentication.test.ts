@@ -54,3 +54,17 @@ it("rejects a Bearer header with additional token values", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authorization header." });
 });
+
+it("rejects a malformed JWT with a generic authentication error", async () => {
+  const app = express();
+  app.get("/protected", authenticate, (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app)
+    .get("/protected")
+    .set("Authorization", "Bearer not-a-jwt");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authentication token." });
+});
