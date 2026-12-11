@@ -1,9 +1,10 @@
 import express, { Router, type ErrorRequestHandler } from "express";
-import { register } from "../controllers/auth.controller.js";
+import { login, register } from "../controllers/auth.controller.js";
 
 export const authRouter = Router();
 
 authRouter.post("/register", express.json(), register);
+authRouter.post("/login", express.json(), login);
 
 const handleAuthError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof Error && "type" in error) {

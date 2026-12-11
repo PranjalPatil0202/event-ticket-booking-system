@@ -16,3 +16,16 @@ export const registrationSchema = z.strictObject({
 });
 
 export type RegistrationInput = z.infer<typeof registrationSchema>;
+
+export const loginSchema = z.strictObject({
+  email: z.string({ error: "Email must be a string." }).trim().toLowerCase().pipe(
+    z.email({ error: "Email must be a valid email address." }),
+  ),
+  password: z.string({ error: "Password must be a string." }).min(1, {
+    error: "Password is required.",
+  }).refine((password) => Buffer.byteLength(password, "utf8") <= 72, {
+    error: "Password must be at most 72 UTF-8 bytes.",
+  }),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
