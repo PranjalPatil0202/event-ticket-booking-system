@@ -180,3 +180,80 @@ describe("POST /api/auth/register persistence", () => {
     expect(count).toBe(1);
   });
 });
+
+describe("POST /api/auth/register regression cases", () => {
+  it("trims the name, normalizes the email and returns only public fields", async () => {
+    const details = registrationDetails();
+    const input = {
+      ...details,
+      name: "  " + details.name + "  ",
+      email: "  " + details.email.toUpperCase() + "  ",
+    };
+
+    const response = await request(app).post(registerPath).send(input);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      id: expect.anything(),
+      name: details.name,
+      email: details.email,
+      role: "USER",
+    });
+  });
+
+  it("rejects a whitespace-only name", async () => {
+    const details = { ...registrationDetails(), name: "   " };
+
+    const response = await request(app).post(registerPath).send(details);
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a caller-supplied USER role", async () => {
+    const details = { ...registrationDetails(), role: "USER" };
+
+    const response = await request(app).post(registerPath).send(details);
+
+    expect(response.status).toBe(400);
+  });
+
+  it("accepts a 72-byte multibyte password and rejects a 73-byte password", async () => {
+    const boundary = "\u00e9".repeat(36);
+    const accepted = { ...registrationDetails(), password: boundary };
+    const rejected = { ...registrationDetails(), password: boundary + "a" };
+    expect(Buffer.byteLength(accepted.password, "utf8")).toBe(72);
+    expect(Buffer.byteLength(rejected.password, "utf8")).toBe(73);
+
+    const acceptedResponse = await request(app).post(registerPath).send(accepted);
+    const rejectedResponse = await request(app).post(registerPath).send(rejected);
+
+    expect(acceptedResponse.status).toBe(201);
+    expect(rejectedResponse.status).toBe(400);
+  });
+
+  it("persists one user when concurrent requests submit the same normalized email", async () => {
+    const details = registrationDetails();
+    const duplicate = { ...details, email: details.email.toUpperCase() };
+
+    const responses = await Promise.all([
+      request(app).post(registerPath).send(details),
+      request(app).post(registerPath).send(duplicate),
+    ]);
+    const count = await prisma.user.count({ where: { email: details.email } });
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(count).toBe(1);
+  });
+
+  it("returns a safe JSON error for a malformed request body", async () => {
+    const malformedJson = "{";
+
+    const response = await request(app)
+      .post(registerPath)
+      .set("Content-Type", "application/json")
+      .send(malformedJson);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Request body must be valid JSON." });
+  });
+});
