@@ -15,3 +15,9 @@ export const eventCreationSchema = z.strictObject({
 });
 
 export type EventCreationInput = z.infer<typeof eventCreationSchema>;
+
+export const eventSearchSchema = z.object({
+  name: requiredText.optional(),
+});
+
+export type EventSearchInput = z.infer<typeof eventSearchSchema>;

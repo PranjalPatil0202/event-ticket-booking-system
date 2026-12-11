@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma.js";
 import { Prisma } from "../generated/prisma/client.js";
+import type { EventSearchInput } from "../validators/event.validator.js";
 
 type NewEventRecord = Pick<
   Prisma.EventCreateInput,
@@ -32,9 +33,17 @@ export async function createEventRecord(data: NewEventRecord) {
   }
 }
 
-export function findUpcomingEvents(now: Date) {
+function containsIgnoringCase(value: string | undefined): Prisma.StringFilter | undefined {
+  if (value === undefined) return undefined;
+  return { contains: value, mode: "insensitive" };
+}
+
+export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
   return prisma.event.findMany({
-    where: { dateTime: { gt: now } },
+    where: {
+      dateTime: { gt: now },
+      name: containsIgnoringCase(filters.name),
+    },
     orderBy: [{ dateTime: "asc" }, { id: "asc" }],
   });
 }
