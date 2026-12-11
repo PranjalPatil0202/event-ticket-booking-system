@@ -124,3 +124,11 @@ it("rejects prices with more than two fractional digits", async () => {
     expect(response.status, String(price)).toBe(400);
   }
 });
+
+it("rejects prices outside the supported precision", async () => {
+  for (const price of ["10000000000.00"]) {
+    const response = await postEvent({ ...eventDetails(), price });
+
+    expect(response.status, String(price)).toBe(400);
+  }
+});
