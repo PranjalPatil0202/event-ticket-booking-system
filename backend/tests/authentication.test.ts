@@ -1,7 +1,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { authenticate } from "../src/middleware/authentication.middleware.js";
 import { requireRole } from "../src/middleware/authorization.middleware.js";
 import { signAccessToken } from "../src/utils/jwt.js";
@@ -243,4 +243,20 @@ it("rejects an invalid token before admin authorization", async () => {
 
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authentication token." });
+});
+
+it("fails closed without exposing JWT configuration errors", async () => {
+  const token = signAccessToken({ id: userId, role: "ADMIN" });
+  vi.stubEnv("JWT_SECRET", undefined);
+
+  try {
+    const response = await request(createAdminApp())
+      .get("/admin")
+      .set("Authorization", "Bearer " + token);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Invalid authentication token." });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
