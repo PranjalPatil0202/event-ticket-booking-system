@@ -204,3 +204,16 @@ it("rejects event creation at or before the current instant", async () => {
     expect(response.body).toEqual({ error: "Event start time must be in the future." });
   }
 });
+
+it("normalizes event codes before persisting them", async () => {
+  const details = eventDetails();
+  const lowercaseCode = details.eventCode.toLowerCase();
+  fixtureCodes.add(lowercaseCode);
+
+  const response = await postEvent({ ...details, eventCode: "  " + lowercaseCode + "  " });
+  const stored = await prisma.event.findUnique({ where: { eventCode: details.eventCode } });
+
+  expect(response.status).toBe(201);
+  expect(response.body.eventCode).toBe(details.eventCode);
+  expect(stored?.id).toBe(response.body.id);
+});
