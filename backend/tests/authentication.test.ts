@@ -28,3 +28,15 @@ it("test_user_cannot_access_protected_route_with_unsupported_authentication_sche
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authorization header." });
 });
+
+it("rejects a Bearer header without a token", async () => {
+  const app = express();
+  app.get("/protected", authenticate, (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app).get("/protected").set("Authorization", "Bearer");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authorization header." });
+});
