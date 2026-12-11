@@ -21,7 +21,23 @@ export const list: RequestHandler = async (_req, res) => {
   res.json((await listUpcomingEvents()).map(serializeEvent));
 };
 
+function hasValidQueryEncoding(url: string) {
+  const queryStart = url.indexOf("?");
+  if (queryStart === -1) return true;
+
+  try {
+    return !decodeURIComponent(url.slice(queryStart + 1)).includes("\0");
+  } catch {
+    return false;
+  }
+}
+
 export const search: RequestHandler = async (req, res) => {
+  if (!hasValidQueryEncoding(req.originalUrl)) {
+    res.status(400).json({ error: "Invalid event search query." });
+    return;
+  }
+
   const query = eventSearchSchema.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: "Invalid event search query." });
