@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { expect, it } from "vitest";
 import { authenticate } from "../src/middleware/authentication.middleware.js";
+import { requireRole } from "../src/middleware/authorization.middleware.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 
 function createProtectedApp() {
@@ -185,4 +186,16 @@ it("accepts a valid JWT with mixed-case Bearer spelling", async () => {
 
   expect(response.status).toBe(200);
   expect(response.body.identity).toEqual({ userId, role: "ADMIN" });
+});
+
+it("denies admin authorization when there is no verified request identity", async () => {
+  const app = express();
+  app.get("/admin", requireRole("ADMIN"), (_req, res) => {
+    res.sendStatus(200);
+  });
+
+  const response = await request(app).get("/admin").set("X-Role", "ADMIN");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
 });
