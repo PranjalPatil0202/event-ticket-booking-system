@@ -103,3 +103,10 @@ it("cover an empty upcoming listing", async () => {
   expect(response.status).toBe(200);
   expect(response.body).toEqual([]);
 });
+
+it("require authentication for event search", async () => {
+  const response = await request(app).get(searchPath);
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Authentication required." });
+});
