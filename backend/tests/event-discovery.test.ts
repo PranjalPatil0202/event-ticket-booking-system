@@ -202,3 +202,11 @@ it("reject unknown and structurally malformed search filters", async () => {
     expect(response.status, query).toBe(400);
   }
 });
+
+it("reject invalid URL encoding and NUL in search queries", async () => {
+  for (const query of ["name=%ZZ", "name=%FF", "venue=%00"]) {
+    const response = await getEvents(searchPath + "?" + query);
+
+    expect(response.status, query).toBe(400);
+  }
+});
