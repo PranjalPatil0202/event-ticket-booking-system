@@ -76,3 +76,15 @@ it("forbids a USER from creating an event", async () => {
   expect(response.status).toBe(403);
   expect(response.body).toEqual({ error: "Forbidden." });
 });
+
+it("rejects a creation request missing any required event field", async () => {
+  const fields = ["eventCode", "name", "venue", "category", "dateTime", "price", "availableSeats"] as const;
+
+  for (const field of fields) {
+    const { [field]: _missing, ...details } = eventDetails();
+
+    const response = await postEvent(details);
+
+    expect(response.status, field).toBe(400);
+  }
+});
