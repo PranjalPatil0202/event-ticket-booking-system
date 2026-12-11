@@ -247,3 +247,10 @@ it("combine search filters and retain only upcoming matches", async () => {
   expect(response.status).toBe(200);
   expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
 });
+
+it("return an empty search result when no event matches", async () => {
+  const response = await getEvents(searchPath).query({ name: randomUUID() });
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual([]);
+});
