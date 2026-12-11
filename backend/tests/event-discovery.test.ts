@@ -254,3 +254,18 @@ it("return an empty search result when no event matches", async () => {
   expect(response.status).toBe(200);
   expect(response.body).toEqual([]);
 });
+
+it("reject invalid search dates and decimal amounts", async () => {
+  const invalidQueries = [
+    { dateFrom: "2099-02-30T00:00:00Z" },
+    { dateTo: "2099-01-02T00:00:00" },
+    { minPrice: "-0.01" },
+    { maxPrice: "0.001" },
+    { maxPrice: "10000000000.00" },
+  ];
+  for (const query of invalidQueries) {
+    const response = await getEvents(searchPath).query(query);
+
+    expect(response.status).toBe(400);
+  }
+});
