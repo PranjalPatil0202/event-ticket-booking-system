@@ -5,6 +5,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.test.example
 
 # Build output
 dist/
@@ -19,3 +20,6 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Prisma generated files
+/backend/src/generated/prisma/
