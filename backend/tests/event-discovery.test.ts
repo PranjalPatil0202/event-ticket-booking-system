@@ -269,3 +269,16 @@ it("reject invalid search dates and decimal amounts", async () => {
     expect(response.status).toBe(400);
   }
 });
+
+it("match backslashes literally and allow search without filters", async () => {
+  const match = await seedEvent({ name: randomUUID() + "\\" });
+  const literal = await getEvents(searchPath).query({ name: match.name });
+  const search = await getEvents(searchPath);
+  const listing = await getEvents(listPath);
+
+  expect(literal.status).toBe(200);
+  expect(literal.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
+  expect(search.status).toBe(200);
+  expect(search.body).toEqual(listing.body);
+  expect(search.body).toContainEqual(expect.objectContaining({ id: match.id }));
+});
