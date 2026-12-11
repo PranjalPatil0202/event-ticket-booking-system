@@ -172,3 +172,14 @@ it("filter events by inclusive minPrice", async () => {
   expect(response.body).toContainEqual(expect.objectContaining({ id: boundary.id, price: "25.50" }));
   expect(response.body).not.toContainEqual(expect.objectContaining({ id: outside.id }));
 });
+
+it("filter events by inclusive maxPrice", async () => {
+  const boundary = await seedEvent({ price: "25.50" });
+  const outside = await seedEvent({ price: "25.51" });
+
+  const response = await getEvents(searchPath).query({ maxPrice: "25.50" });
+
+  expect(response.status).toBe(200);
+  expect(response.body).toContainEqual(expect.objectContaining({ id: boundary.id, price: "25.50" }));
+  expect(response.body).not.toContainEqual(expect.objectContaining({ id: outside.id }));
+});
