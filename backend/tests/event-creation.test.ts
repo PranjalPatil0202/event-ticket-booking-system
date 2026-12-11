@@ -267,3 +267,16 @@ it("enforces nonnegative price and inventory in PostgreSQL itself", async () => 
     })).rejects.toThrow(constraint);
   }
 });
+
+it("rejects malformed JSON without exposing parser internals", async () => {
+  const token = signAccessToken({ id: randomUUID(), role: "ADMIN" });
+
+  const response = await request(app)
+    .post(eventsPath)
+    .set("Authorization", "Bearer " + token)
+    .set("Content-Type", "application/json")
+    .send("{");
+
+  expect(response.status).toBe(400);
+  expect(response.body).toEqual({ error: "Request body must be valid JSON." });
+});
