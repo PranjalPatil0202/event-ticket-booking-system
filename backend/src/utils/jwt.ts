@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { z } from "zod";
 import type { Role } from "../generated/prisma/enums.js";
 
 function getJwtSecret() {
@@ -12,8 +13,13 @@ function getJwtSecret() {
   return secret;
 }
 
+const accessTokenClaims = z.object({
+  sub: z.uuid(),
+});
+
 export function verifyAccessToken(token: string) {
-  return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+  const claims = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+  return accessTokenClaims.parse(claims);
 }
 
 export function signAccessToken({ id, role }: { id: string; role: Role }) {
