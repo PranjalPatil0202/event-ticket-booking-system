@@ -3,11 +3,16 @@ import request from "supertest";
 import { expect, it } from "vitest";
 import { authenticate } from "../src/middleware/authentication.middleware.js";
 
-it("test_user_cannot_access_protected_route_without_token", async () => {
+function createProtectedApp() {
   const app = express();
   app.get("/protected", authenticate, (_req, res) => {
     res.sendStatus(200);
   });
+  return app;
+}
+
+it("test_user_cannot_access_protected_route_without_token", async () => {
+  const app = createProtectedApp();
 
   const response = await request(app).get("/protected");
 
@@ -16,10 +21,7 @@ it("test_user_cannot_access_protected_route_without_token", async () => {
 });
 
 it("test_user_cannot_access_protected_route_with_unsupported_authentication_scheme", async () => {
-  const app = express();
-  app.get("/protected", authenticate, (_req, res) => {
-    res.sendStatus(200);
-  });
+  const app = createProtectedApp();
 
   const response = await request(app)
     .get("/protected")
@@ -30,10 +32,7 @@ it("test_user_cannot_access_protected_route_with_unsupported_authentication_sche
 });
 
 it("rejects a Bearer header without a token", async () => {
-  const app = express();
-  app.get("/protected", authenticate, (_req, res) => {
-    res.sendStatus(200);
-  });
+  const app = createProtectedApp();
 
   const response = await request(app).get("/protected").set("Authorization", "Bearer");
 
@@ -42,10 +41,7 @@ it("rejects a Bearer header without a token", async () => {
 });
 
 it("rejects a Bearer header with additional token values", async () => {
-  const app = express();
-  app.get("/protected", authenticate, (_req, res) => {
-    res.sendStatus(200);
-  });
+  const app = createProtectedApp();
 
   const response = await request(app)
     .get("/protected")
@@ -56,10 +52,7 @@ it("rejects a Bearer header with additional token values", async () => {
 });
 
 it("rejects a malformed JWT with a generic authentication error", async () => {
-  const app = express();
-  app.get("/protected", authenticate, (_req, res) => {
-    res.sendStatus(200);
-  });
+  const app = createProtectedApp();
 
   const response = await request(app)
     .get("/protected")
