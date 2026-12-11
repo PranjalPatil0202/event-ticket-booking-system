@@ -13,3 +13,5 @@ export const eventCreationSchema = z.strictObject({
   }),
   availableSeats: z.int32().nonnegative(),
 });
+
+export type EventCreationInput = z.infer<typeof eventCreationSchema>;
