@@ -94,3 +94,12 @@ it("order upcoming events by start time then ID", async () => {
   expect(response.body.filter((event: { id: string }) => ids.includes(event.id))
     .map((event: { id: string }) => event.id)).toEqual(ids);
 });
+
+it("cover an empty upcoming listing", async () => {
+  vi.setSystemTime(new Date("9999-01-01T00:00:00.000Z"));
+
+  const response = await getEvents(listPath);
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual([]);
+});
