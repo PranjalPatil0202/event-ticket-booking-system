@@ -8,6 +8,7 @@ import { requireRole } from "../middleware/authorization.middleware.js";
 export const eventRouter = Router();
 
 eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create);
+eventRouter.get("/", authenticate, (_req, res) => { res.sendStatus(501); });
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof DuplicateEventCodeError) {
