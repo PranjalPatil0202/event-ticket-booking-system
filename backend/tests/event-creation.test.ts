@@ -132,3 +132,9 @@ it("rejects prices outside the supported precision", async () => {
     expect(response.status, String(price)).toBe(400);
   }
 });
+
+it("rejects negative available seats", async () => {
+  const response = await postEvent({ ...eventDetails(), availableSeats: -1 });
+
+  expect(response.status).toBe(400);
+});
