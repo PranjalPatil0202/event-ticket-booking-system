@@ -194,3 +194,11 @@ it("match SQL wildcard characters literally", async () => {
   expect(response.status).toBe(200);
   expect(response.body.map((event: { id: string }) => event.id)).toEqual([literal.id]);
 });
+
+it("reject unknown and structurally malformed search filters", async () => {
+  for (const query of ["unexpected=x", "name[x]=a", "name=a&name=b", "name=%20"]) {
+    const response = await getEvents(searchPath + "?" + query);
+
+    expect(response.status, query).toBe(400);
+  }
+});
