@@ -199,3 +199,22 @@ it("denies admin authorization when there is no verified request identity", asyn
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+function createAdminApp() {
+  const app = express();
+  app.get("/admin", authenticate, requireRole("ADMIN"), (_req, res) => {
+    res.sendStatus(200);
+  });
+  return app;
+}
+
+it("denies admin access to an authenticated USER even with a forged role header", async () => {
+  const token = signAccessToken({ id: userId, role: "USER" });
+  const response = await request(createAdminApp())
+    .get("/admin")
+    .set("Authorization", "Bearer " + token)
+    .set("X-Role", "ADMIN");
+
+  expect(response.status).toBe(403);
+  expect(response.body).toEqual({ error: "Forbidden." });
+});
