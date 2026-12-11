@@ -252,3 +252,18 @@ it("accepts an event with zero available seats", async () => {
   expect(response.status).toBe(201);
   expect(response.body.availableSeats).toBe(0);
 });
+
+it("enforces nonnegative price and inventory in PostgreSQL itself", async () => {
+  const cases = [
+    { invalid: { price: "-0.01" }, constraint: "Event_nonnegative_price" },
+    { invalid: { availableSeats: -1 }, constraint: "Event_nonnegative_available_seats" },
+  ];
+
+  for (const { invalid, constraint } of cases) {
+    const details = eventDetails();
+
+    await expect(prisma.event.create({
+      data: { ...details, dateTime: new Date(details.dateTime), ...invalid },
+    })).rejects.toThrow(constraint);
+  }
+});
