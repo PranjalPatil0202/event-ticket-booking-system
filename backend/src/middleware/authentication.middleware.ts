@@ -11,14 +11,14 @@ declare global {
 }
 
 export const authenticate: RequestHandler = (req, res, next) => {
-  const authorization = req.headers.authorization;
+  const [authorization, ...additionalFields] = req.headersDistinct.authorization ?? [];
   if (authorization === undefined) {
     res.status(401).json({ error: "Authentication required." });
     return;
   }
 
   const token = /^Bearer +(\S+)$/i.exec(authorization)?.[1];
-  if (!token) {
+  if (additionalFields.length > 0 || !token) {
     res.status(401).json({ error: "Invalid authorization header." });
     return;
   }
