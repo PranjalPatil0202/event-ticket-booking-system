@@ -225,3 +225,9 @@ it("reject reversed price ranges", async () => {
 
   expect(response.status).toBe(400);
 });
+
+it("reject query parameters on the unfiltered listing", async () => {
+  const response = await getEvents(listPath).query({ name: "Craft" });
+
+  expect(response.status).toBe(400);
+});
