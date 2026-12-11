@@ -88,3 +88,15 @@ it("rejects a creation request missing any required event field", async () => {
     expect(response.status, field).toBe(400);
   }
 });
+
+it("rejects empty or whitespace-only required event text", async () => {
+  for (const field of ["eventCode", "name", "venue", "category"] as const) {
+    for (const value of ["", "   "]) {
+      const details = { ...eventDetails(), [field]: value };
+
+      const response = await postEvent(details);
+
+      expect(response.status, field).toBe(400);
+    }
+  }
+});
