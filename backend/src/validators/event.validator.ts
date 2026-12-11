@@ -27,6 +27,6 @@ export const eventSearchSchema = z.strictObject({
   dateTo: eventDateTime.optional(),
   minPrice: eventPrice.optional(),
   maxPrice: eventPrice.optional(),
-});
+}).refine(({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateFrom <= dateTo);
 
 export type EventSearchInput = z.infer<typeof eventSearchSchema>;
