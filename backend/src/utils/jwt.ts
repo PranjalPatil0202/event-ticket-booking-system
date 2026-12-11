@@ -16,7 +16,9 @@ function getJwtSecret() {
 const accessTokenClaims = z.object({
   sub: z.uuid(),
   role: z.enum(Role),
-});
+  iat: z.number().int().nonnegative(),
+  exp: z.number().int().nonnegative(),
+}).refine(({ iat, exp }) => iat <= Math.floor(Date.now() / 1000) && exp > iat);
 
 export function verifyAccessToken(token: string) {
   const claims = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
