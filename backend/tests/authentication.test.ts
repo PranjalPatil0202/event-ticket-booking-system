@@ -86,3 +86,15 @@ it("rejects a JWT signed with a different secret", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Invalid authentication token." });
 });
+
+it("rejects an expired JWT", async () => {
+  const issuedAt = 1_600_000_000;
+  const token = jwt.sign({ sub: userId, role: "USER", iat: issuedAt, exp: issuedAt + 3600 }, testSecret(), {
+    algorithm: "HS256",
+  });
+
+  const response = await requestWithToken(token);
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authentication token." });
+});
