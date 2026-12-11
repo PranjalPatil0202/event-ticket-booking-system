@@ -3,7 +3,7 @@ import { z } from "zod";
 const requiredText = z.string().trim().min(1);
 
 export const eventCreationSchema = z.strictObject({
-  eventCode: requiredText,
+  eventCode: requiredText.transform((code) => code.toUpperCase()),
   name: requiredText,
   venue: requiredText,
   category: requiredText,
