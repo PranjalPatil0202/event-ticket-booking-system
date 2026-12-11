@@ -282,3 +282,9 @@ it("match backslashes literally and allow search without filters", async () => {
   expect(search.body).toEqual(listing.body);
   expect(search.body).toContainEqual(expect.objectContaining({ id: match.id }));
 });
+
+it("rejects a malformed price even when both bounds are supplied", async () => {
+  const response = await getEvents(searchPath).query({ minPrice: "invalid", maxPrice: "25.00" });
+
+  expect(response.status).toBe(400);
+});
