@@ -1,0 +1,23 @@
+import express, { Router, type ErrorRequestHandler } from "express";
+import { register } from "../controllers/auth.controller.js";
+
+export const authRouter = Router();
+
+authRouter.post("/register", express.json(), register);
+
+const handleAuthError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof Error && "type" in error) {
+    if (error.type === "entity.parse.failed") {
+      res.status(400).json({ error: "Request body must be valid JSON." });
+      return;
+    }
+    if (error.type === "entity.too.large") {
+      res.status(400).json({ error: "Request body is too large." });
+      return;
+    }
+  }
+
+  res.status(500).json({ error: "Internal server error." });
+};
+
+authRouter.use(handleAuthError);
