@@ -245,3 +245,10 @@ it("accepts a zero-price event and returns a fixed-scale price", async () => {
   expect(response.status).toBe(201);
   expect(response.body.price).toBe("0.00");
 });
+
+it("accepts an event with zero available seats", async () => {
+  const response = await postEvent({ ...eventDetails(), availableSeats: 0 });
+
+  expect(response.status).toBe(201);
+  expect(response.body.availableSeats).toBe(0);
+});
