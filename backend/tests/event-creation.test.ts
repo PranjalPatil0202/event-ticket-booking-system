@@ -217,3 +217,14 @@ it("normalizes event codes before persisting them", async () => {
   expect(response.body.eventCode).toBe(details.eventCode);
   expect(stored?.id).toBe(response.body.id);
 });
+
+it("rejects an event code that duplicates a normalized stored code", async () => {
+  const details = eventDetails();
+  const initial = await postEvent(details);
+  expect(initial.status).toBe(201);
+
+  const response = await postEvent({ ...details, eventCode: details.eventCode.toLowerCase() });
+
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({ error: "Event code is already registered." });
+});
