@@ -122,3 +122,14 @@ it("filter events by a partial name regardless of case", async () => {
   expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
   expect(response.body).not.toContainEqual(expect.objectContaining({ id: other.id }));
 });
+
+it("filter events by partial venue regardless of case", async () => {
+  const marker = randomUUID();
+  const match = await seedEvent({ venue: "Craft " + marker });
+  await seedEvent({ venue: "No match" });
+
+  const response = await getEvents(searchPath, "ADMIN").query({ venue: marker.toUpperCase() });
+
+  expect(response.status).toBe(200);
+  expect(response.body.map((event: { id: string }) => event.id)).toEqual([match.id]);
+});
