@@ -12,11 +12,6 @@ export const register: RequestHandler = async (req, res) => {
   }
 
   const user = await registerUser(input.data);
-  if (!user) {
-    res.status(409).json({ error: "Email is already registered." });
-    return;
-  }
-
   res.status(201).json(user);
 };
 

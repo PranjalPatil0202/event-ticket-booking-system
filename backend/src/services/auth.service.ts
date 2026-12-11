@@ -1,4 +1,5 @@
 import bcrypt, { hash } from "bcryptjs";
+import { DuplicateEmailError } from "../exceptions/duplicate-email.error.js";
 import { InvalidCredentialsError } from "../exceptions/invalid-credentials.error.js";
 import { createUser, findUserForAuthentication } from "../repositories/user.repository.js";
 import type { LoginInput, RegistrationInput } from "../validators/auth.validator.js";
@@ -10,7 +11,10 @@ const dummyPasswordHash = "$2b$12$gKJPeQhmQGBkREkto0bJ3O8jXTIXOp8xH74YQGwCVGYaTg
 export async function registerUser({ name, email, password }: RegistrationInput) {
   const passwordHash = await hash(password, passwordWorkFactor);
 
-  return createUser({ name, email, passwordHash });
+  const user = await createUser({ name, email, passwordHash });
+  if (!user) throw new DuplicateEmailError();
+
+  return user;
 }
 
 export async function verifyCredentials({ email, password }: LoginInput) {
