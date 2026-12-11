@@ -234,3 +234,13 @@ it("rejects a missing token before admin authorization", async () => {
   expect(response.status).toBe(401);
   expect(response.body).toEqual({ error: "Authentication required." });
 });
+
+it("rejects an invalid token before admin authorization", async () => {
+  const response = await request(createAdminApp())
+    .get("/admin")
+    .set("Authorization", "Bearer not-a-jwt")
+    .set("X-Role", "ADMIN");
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Invalid authentication token." });
+});
