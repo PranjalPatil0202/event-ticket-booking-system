@@ -35,7 +35,7 @@ export async function createEventRecord(data: NewEventRecord) {
 
 function containsIgnoringCase(value: string | undefined): Prisma.StringFilter | undefined {
   if (value === undefined) return undefined;
-  return { contains: value, mode: "insensitive" };
+  return { contains: value.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" };
 }
 
 export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
