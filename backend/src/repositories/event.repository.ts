@@ -58,9 +58,9 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
   });
 }
 
-export async function updateEventRecord(id: string, data: EventWriteData) {
+export async function updateEventRecord(transaction: Prisma.TransactionClient, id: string, data: Partial<EventWriteData>) {
   try {
-    const event = await prisma.event.update({ where: { id }, data, select: publicEventSelect });
+    const event = await transaction.event.update({ where: { id }, data, select: publicEventSelect });
     return { kind: "updated", event } as const;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return { kind: "missing" } as const;
@@ -69,11 +69,30 @@ export async function updateEventRecord(id: string, data: EventWriteData) {
   }
 }
 
-export async function deleteEventRecord(id: string) {
-  const { count } = await prisma.event.deleteMany({ where: { id } });
+export async function deleteEventRecord(transaction: Prisma.TransactionClient, id: string) {
+  const { count } = await transaction.event.deleteMany({ where: { id } });
   return count === 1;
 }
 
-export function findEventRecord(id: string) {
-  return prisma.event.findUnique({ where: { id }, select: publicEventSelect });
+export function withLockedEvent<T>(
+  id: string,
+  action: (
+    transaction: Prisma.TransactionClient,
+    event: Prisma.EventGetPayload<{ select: typeof publicEventSelect }> | null,
+  ) => Promise<T>,
+) {
+  return prisma.$transaction(async (transaction) => {
+    // Serialize booking and admin changes before reading inventory or booking history.
+    const [locked] = await transaction.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Event" WHERE id = ${id}::uuid FOR UPDATE
+    `;
+    const event = locked
+      ? await transaction.event.findUnique({ where: { id }, select: publicEventSelect })
+      : null;
+    return action(transaction, event);
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+export async function deductEventSeats(transaction: Prisma.TransactionClient, id: string, tickets: number) {
+  await transaction.event.update({ where: { id }, data: { availableSeats: { decrement: tickets } } });
 }

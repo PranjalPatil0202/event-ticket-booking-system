@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { validateBookableEvent } from "../services/booking.service.js";
+import { bookEvent } from "../services/booking.service.js";
 import { bookingRequestSchema } from "../validators/booking.validator.js";
 import { eventIdSchema } from "../validators/event.validator.js";
 
@@ -16,6 +16,6 @@ export const book: RequestHandler = async (req, res) => {
     return;
   }
 
-  await validateBookableEvent(id.data, body.data.tickets);
-  res.sendStatus(501);
+  const booking = await bookEvent(id.data, req.auth.userId, body.data.tickets);
+  res.status(201).json({ ...booking, totalPrice: booking.totalPrice.toFixed(2) });
 };

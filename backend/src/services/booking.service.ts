@@ -1,12 +1,20 @@
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
-import { findEventRecord } from "../repositories/event.repository.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { createBookingRecord } from "../repositories/booking.repository.js";
+import { deductEventSeats, withLockedEvent } from "../repositories/event.repository.js";
 
-export async function validateBookableEvent(eventId: string, tickets: number) {
-  const event = await findEventRecord(eventId);
-  if (!event) throw new EventNotFoundError();
+const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
 
-  assertBookable(event, tickets);
+export function bookEvent(eventId: string, userId: string, tickets: number) {
+  return withLockedEvent(eventId, async (transaction, event) => {
+    if (!event) throw new EventNotFoundError();
+    assertBookable(event, tickets);
+
+    const total = new BookingDecimal(event.price.toString()).times(tickets);
+    await deductEventSeats(transaction, eventId, tickets);
+    return createBookingRecord(transaction, { eventId, userId, ticketQuantity: tickets, totalPrice: total.toFixed(2) });
+  });
 }
 
 function assertBookable(event: { dateTime: Date; availableSeats: number }, tickets: number) {

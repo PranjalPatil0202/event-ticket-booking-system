@@ -74,7 +74,7 @@ Both endpoints return `401` for missing or invalid authentication, `403` for a U
 ## Rules for later Event Management prompts
 
 - An event that has reached its start time is ineligible for booking.
-- Booking-dependent update and deletion rules are deferred to the Booking feature. Event deletion must preserve booking history and avoid cascade deletion.
+- Booking history limits event updates and deletion as described below.
 
 The `20261211010000_create_event` migration adds the Event table, its constraints, and indexes on start time with ID and on price.
 
@@ -84,4 +84,14 @@ Bookings use UUID IDs and reference an existing user and event. Both foreign key
 
 Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. When booking logic is added, calculate totals with decimal arithmetic configured for at least 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
 
-This migration adds the booking model and constraints. Booking APIs, quantity limits tied to availability, seat changes, cancellation, and booking-aware mutation responses are deferred.
+This migration adds the booking model and constraints. Cancellation, booking history APIs, and add-seats are deferred.
+
+## Booking tickets
+
+`POST /api/events/:id/book` accepts a UUID event ID and the JSON body `{"tickets": 2}`. Both USER and ADMIN accounts can book. Send a valid Bearer JWT. The server takes the purchaser from the token and rejects extra request fields. Tickets must be an integer from 1 through 2,147,483,647 and fit the remaining inventory.
+
+A successful request returns HTTP `201` with `id`, `userId`, `eventId`, `ticketQuantity`, `status` (initially `CONFIRMED`), `totalPrice` (a fixed-scale decimal string), and `bookedAt` (UTC). A transaction checks the current start time and inventory, deducts seats, and stores the price total. If either write fails, both are rolled back.
+
+Invalid credentials return `401`. Invalid IDs or request bodies return `400`. A missing event returns `404`. A started event or insufficient inventory returns `409`. An unexpected persistence failure returns a generic `500`.
+
+Once any booking exists, including a cancelled booking, event deletion returns `409`. Event PUT still requires all seven fields. Only name, venue, and category may change. Resend the normalized code, start instant, price, and current seat count unchanged. Descriptive corrections are allowed after the event starts. Booking, PUT, and DELETE lock the same event row to serialize their changes.

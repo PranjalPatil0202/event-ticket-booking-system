@@ -1,7 +1,9 @@
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
+import { EventConflictError } from "../exceptions/event-conflict.error.js";
+import { hasBookingHistory } from "../repositories/booking.repository.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
-import { createEventRecord, deleteEventRecord, findUpcomingEvents, updateEventRecord } from "../repositories/event.repository.js";
+import { createEventRecord, deleteEventRecord, findUpcomingEvents, updateEventRecord, withLockedEvent } from "../repositories/event.repository.js";
 import type { EventWriteInput, EventSearchInput } from "../validators/event.validator.js";
 
 export async function createEvent(details: EventWriteInput) {
@@ -21,15 +23,35 @@ function requireFutureStart(dateTime: Date) {
   if (dateTime.getTime() <= Date.now()) throw new InvalidEventDateError();
 }
 
-export async function updateEvent(id: string, details: EventWriteInput) {
-  requireFutureStart(details.dateTime);
-  const result = await updateEventRecord(id, details);
-  if (result.kind === "missing") throw new EventNotFoundError();
-  if (result.kind === "conflict") throw new DuplicateEventCodeError();
+export function updateEvent(id: string, details: EventWriteInput) {
+  return withLockedEvent(id, async (transaction, event) => {
+    if (!event) throw new EventNotFoundError();
 
-  return result.event;
+    const { name, venue, category, eventCode, price, availableSeats, dateTime } = details;
+    let changes: Partial<EventWriteInput> = details;
+    if (await hasBookingHistory(transaction, id)) {
+      if (event.eventCode !== eventCode || !event.price.equals(price) ||
+          event.availableSeats !== availableSeats || event.dateTime.getTime() !== dateTime.getTime()) {
+        throw new EventConflictError("Only descriptive fields can change after bookings exist.");
+      }
+      changes = { name, venue, category };
+    } else {
+      requireFutureStart(dateTime);
+    }
+
+    const result = await updateEventRecord(transaction, id, changes);
+    if (result.kind === "missing") throw new EventNotFoundError();
+    if (result.kind === "conflict") throw new DuplicateEventCodeError();
+    return result.event;
+  });
 }
 
-export async function deleteEvent(id: string) {
-  if (!(await deleteEventRecord(id))) throw new EventNotFoundError();
+export function deleteEvent(id: string) {
+  return withLockedEvent(id, async (transaction, event) => {
+    if (!event) throw new EventNotFoundError();
+    if (await hasBookingHistory(transaction, id)) {
+      throw new EventConflictError("Events with booking history cannot be deleted.");
+    }
+    if (!(await deleteEventRecord(transaction, id))) throw new EventNotFoundError();
+  });
 }
