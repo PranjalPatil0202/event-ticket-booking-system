@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { compare } from "bcryptjs";
+import express from "express";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/config/prisma.js";
 
@@ -20,14 +21,16 @@ beforeAll(async () => {
   testDatabaseVerified = true;
 });
 
-afterEach(async () => {
+afterEach(cleanupRegistrationFixtures);
+
+async function cleanupRegistrationFixtures() {
   if (!testDatabaseVerified || testEmails.size === 0) return;
 
   await prisma.user.deleteMany({
     where: { email: { in: [...testEmails] } },
   });
   testEmails.clear();
-});
+}
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -51,7 +54,7 @@ describe("POST /api/auth/register", () => {
   it("returns 201 for valid registration details", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(201);
   });
@@ -59,7 +62,7 @@ describe("POST /api/auth/register", () => {
   it("returns the registered user's id, name, email and role", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
@@ -73,7 +76,7 @@ describe("POST /api/auth/register", () => {
   it("omits the password and password hash from the response", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(201);
     expect(response.body).not.toHaveProperty("password");
@@ -83,10 +86,10 @@ describe("POST /api/auth/register", () => {
 
   it("returns 409 when the email is already registered", async () => {
     const details = registrationDetails();
-    const firstResponse = await request(app).post(registerPath).send(details);
+    const firstResponse = await sendRegistration(details);
     expect(firstResponse.status).toBe(201);
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(409);
   });
@@ -98,7 +101,7 @@ describe("POST /api/auth/register", () => {
   ])("returns 400 when %s is missing", async (_field, missingField) => {
     const details = { ...registrationDetails(), ...missingField };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -109,7 +112,7 @@ describe("POST /api/auth/register", () => {
       email: registrationEmail(""),
     };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -117,7 +120,7 @@ describe("POST /api/auth/register", () => {
   it("returns 400 for a password shorter than eight characters", async () => {
     const details = { ...registrationDetails(), password: "Abcd123" };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -125,7 +128,7 @@ describe("POST /api/auth/register", () => {
   it("returns 400 when the requested role is ADMIN", async () => {
     const details = { ...registrationDetails(), role: "ADMIN" };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -135,7 +138,7 @@ describe("POST /api/auth/register persistence", () => {
   it("persists the registered user in PostgreSQL", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
     const user = await prisma.user.findUnique({ where: { email: details.email } });
 
     expect(response.status).toBe(201);
@@ -149,7 +152,7 @@ describe("POST /api/auth/register persistence", () => {
   it("stores a bcrypt hash that verifies the submitted password", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
     const user = await prisma.user.findUnique({ where: { email: details.email } });
 
     expect(response.status).toBe(201);
@@ -161,7 +164,7 @@ describe("POST /api/auth/register persistence", () => {
   it("persists USER as the public registration role", async () => {
     const details = registrationDetails();
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
     const user = await prisma.user.findUnique({ where: { email: details.email } });
 
     expect(response.status).toBe(201);
@@ -171,8 +174,8 @@ describe("POST /api/auth/register persistence", () => {
   it("keeps exactly one user after a duplicate registration attempt", async () => {
     const details = registrationDetails();
 
-    const firstResponse = await request(app).post(registerPath).send(details);
-    const duplicateResponse = await request(app).post(registerPath).send(details);
+    const firstResponse = await sendRegistration(details);
+    const duplicateResponse = await sendRegistration(details);
     const count = await prisma.user.count({ where: { email: details.email } });
 
     expect(firstResponse.status).toBe(201);
@@ -190,7 +193,7 @@ describe("POST /api/auth/register regression cases", () => {
       email: "  " + details.email.toUpperCase() + "  ",
     };
 
-    const response = await request(app).post(registerPath).send(input);
+    const response = await sendRegistration(input);
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
@@ -204,7 +207,7 @@ describe("POST /api/auth/register regression cases", () => {
   it("rejects a whitespace-only name", async () => {
     const details = { ...registrationDetails(), name: "   " };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -212,7 +215,7 @@ describe("POST /api/auth/register regression cases", () => {
   it("rejects a caller-supplied USER role", async () => {
     const details = { ...registrationDetails(), role: "USER" };
 
-    const response = await request(app).post(registerPath).send(details);
+    const response = await sendRegistration(details);
 
     expect(response.status).toBe(400);
   });
@@ -224,8 +227,8 @@ describe("POST /api/auth/register regression cases", () => {
     expect(Buffer.byteLength(accepted.password, "utf8")).toBe(72);
     expect(Buffer.byteLength(rejected.password, "utf8")).toBe(73);
 
-    const acceptedResponse = await request(app).post(registerPath).send(accepted);
-    const rejectedResponse = await request(app).post(registerPath).send(rejected);
+    const acceptedResponse = await sendRegistration(accepted);
+    const rejectedResponse = await sendRegistration(rejected);
 
     expect(acceptedResponse.status).toBe(201);
     expect(rejectedResponse.status).toBe(400);
@@ -236,8 +239,8 @@ describe("POST /api/auth/register regression cases", () => {
     const duplicate = { ...details, email: details.email.toUpperCase() };
 
     const responses = await Promise.all([
-      request(app).post(registerPath).send(details),
-      request(app).post(registerPath).send(duplicate),
+      sendRegistration(details),
+      sendRegistration(duplicate),
     ]);
     const count = await prisma.user.count({ where: { email: details.email } });
 
@@ -248,12 +251,46 @@ describe("POST /api/auth/register regression cases", () => {
   it("returns a safe JSON error for a malformed request body", async () => {
     const malformedJson = "{";
 
-    const response = await request(app)
-      .post(registerPath)
-      .set("Content-Type", "application/json")
-      .send(malformedJson);
+    const response = await sendRegistration(malformedJson);
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "Request body must be valid JSON." });
   });
+});
+
+function sendRegistration(body: object | string, target = app) {
+  return request(target).post(registerPath).type("json").send(body).then((response) => response);
+}
+
+it("drains an in-flight registration before deleting its fixture", async () => {
+  const details = registrationDetails();
+  let entered!: () => void;
+  let release!: () => void;
+  const received = new Promise<void>((resolve) => { entered = resolve; });
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const delayed = express();
+  delayed.use(async (_req, _res, next) => {
+    entered();
+    await blocked;
+    next();
+  });
+  delayed.use(app);
+
+  const deletion = vi.spyOn(prisma.user, "deleteMany");
+  try {
+    const registration = sendRegistration(details, delayed);
+    await received;
+    const cleanup = cleanupRegistrationFixtures();
+    const deletedWhileBlocked = deletion.mock.calls.length;
+    release();
+    const [response] = await Promise.all([registration, cleanup]);
+
+    expect(response.status).toBe(201);
+    expect(deletedWhileBlocked).toBe(0);
+    expect(await prisma.user.count({ where: { email: details.email } })).toBe(0);
+  } finally {
+    release();
+    deletion.mockRestore();
+    testEmails.add(details.email);
+  }
 });
