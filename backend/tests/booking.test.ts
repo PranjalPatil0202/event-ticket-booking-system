@@ -456,6 +456,73 @@ describe("booking concurrency", () => {
     await expectInventory(event.id, 3, 1);
   });
 
+  it("keeps both increments when concurrent admins add seats", async () => {
+    const [event, first, second] = await Promise.all([seedEvent(), seedUser("ADMIN"), seedUser("ADMIN")]);
+    const responses = await queueOnEvent(event.id, [
+      addSeatsRequest(event.id, first).send({ seats: 2 }),
+      addSeatsRequest(event.id, second).send({ seats: 4 }),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(responses[0].body.availableSeats).toBe(5);
+    expect(responses[1].body.availableSeats).toBe(9);
+    await expectInventory(event.id, 9, 0);
+  });
+
+  it("lets only one concurrent increment reach the inventory limit", async () => {
+    const [event, admin] = await Promise.all([
+      seedEvent({ availableSeats: 2_147_483_646 }), seedUser("ADMIN"),
+    ]);
+    const responses = await queueOnEvent(event.id, [
+      addSeatsRequest(event.id, admin).send({ seats: 1 }),
+      addSeatsRequest(event.id, admin).send({ seats: 1 }),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    await expectInventory(event.id, 2_147_483_647, 0);
+  });
+
+  it("serializes seat addition and a purchase against the new inventory", async () => {
+    const [event, admin, buyer] = await Promise.all([
+      seedEvent({ availableSeats: 0 }), seedUser("ADMIN"), seedUser(),
+    ]);
+    const [added, booked] = await queueOnEvent(event.id, [
+      addSeatsRequest(event.id, admin).send({ seats: 4 }), purchase(event.id, buyer, 3),
+    ]);
+
+    expect([added.status, booked.status]).toEqual([200, 201]);
+    expect(added.body.availableSeats).toBe(4);
+    await expectCommittedPurchases(event.id, 4, [booked], 1);
+  });
+
+  it("keeps the admin increase and the seats restored by a concurrent cancellation", async () => {
+    const [event, admin, buyer] = await Promise.all([
+      seedEvent({ availableSeats: 1 }), seedUser("ADMIN"), seedUser(),
+    ]);
+    const booking = await confirmedBooking(buyer.id, event.id);
+    const [cancelled, added] = await queueOnEvent(event.id, [
+      cancel(booking.id, buyer), addSeatsRequest(event.id, admin).send({ seats: 4 }),
+    ]);
+
+    expect([cancelled.status, added.status]).toEqual([200, 200]);
+    expect(added.body.availableSeats).toBe(7);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } }))
+      .toEqual({ ...booking, status: "CANCELLED" });
+    await expectInventory(event.id, 7, 1);
+  });
+
+  it("rechecks the event start when an admin seat addition waits for the lock", async () => {
+    const dateTime = new Date(now.getTime() + 1);
+    const [event, admin] = await Promise.all([seedEvent({ dateTime }), seedUser("ADMIN")]);
+    const [response] = await queueOnEvent(event.id, [addSeatsRequest(event.id, admin).send({ seats: 2 })], () => {
+      vi.setSystemTime(dateTime);
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Event has already started." });
+    await expectInventory(event.id, 3, 0);
+  });
+
   it("uses the committed admin price and inventory when booking gets the lock second", async () => {
     const event = await seedEvent({ eventCode: "BOOK-API-" + randomUUID().toUpperCase(), availableSeats: 1 });
     const [buyer, admin] = await Promise.all([seedUser(), seedUser("ADMIN")]);
@@ -859,5 +926,42 @@ describe("admin seat addition validation", () => {
       expect(response.body).toEqual({ error: "Event has already started." });
       await expectInventory(event.id, 3, 0);
     }
+  });
+});
+
+describe("atomic admin seat addition", () => {
+  it("adds seats to a sold-out event and preserves event fields and booking records", async () => {
+    const [admin, buyer, event] = await Promise.all([
+      seedUser("ADMIN"), seedUser(), seedEvent({ availableSeats: 0 }),
+    ]);
+    const booking = await confirmedBooking(buyer.id, event.id);
+    const cancelled = await seedHistory(event.id, buyer.id);
+
+    const response = await addSeatsRequest(event.id, admin).send({ seats: 10 });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ...event, availableSeats: 10, price: event.price.toFixed(2),
+      dateTime: event.dateTime.toISOString(), createdAt: event.createdAt.toISOString(),
+      updatedAt: expect.any(String),
+    });
+    const stored = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(stored).toEqual({ ...event, availableSeats: 10, updatedAt: new Date(response.body.updatedAt) });
+    expect(await prisma.booking.findMany({ where: { eventId: event.id } }))
+      .toEqual(expect.arrayContaining([booking, cancelled]));
+    await expectInventory(event.id, 10, 2);
+  });
+
+  it("rejects overflow without changing the row and accepts the exact PostgreSQL limit", async () => {
+    const [admin, event] = await Promise.all([
+      seedUser("ADMIN"), seedEvent({ availableSeats: 2_147_483_646 }),
+    ]);
+    const overflow = await addSeatsRequest(event.id, admin).send({ seats: 2 });
+
+    expect(overflow.status).toBe(409);
+    expect(overflow.body).toEqual({ error: "Adding seats would exceed the inventory limit." });
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
+    const atLimit = await addSeatsRequest(event.id, admin).send({ seats: 1 });
+    expect(atLimit.status).toBe(200);
+    await expectInventory(event.id, 2_147_483_647, 0);
   });
 });
