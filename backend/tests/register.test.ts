@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { compare } from "bcryptjs";
 import express from "express";
-import request from "supertest";
+import request, { type Response } from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/config/prisma.js";
@@ -9,6 +9,7 @@ import { prisma } from "../src/config/prisma.js";
 const registerPath = "/api/auth/register";
 
 const testEmails = new Set<string>();
+const pendingRegistrations = new Set<Promise<Response>>();
 let testDatabaseVerified = false;
 
 beforeAll(async () => {
@@ -24,11 +25,14 @@ beforeAll(async () => {
 afterEach(cleanupRegistrationFixtures);
 
 async function cleanupRegistrationFixtures() {
+  while (pendingRegistrations.size > 0) {
+    await Promise.allSettled(pendingRegistrations);
+  }
   if (!testDatabaseVerified || testEmails.size === 0) return;
 
-  await prisma.user.deleteMany({
-    where: { email: { in: [...testEmails] } },
-  });
+  const where = { email: { in: [...testEmails] } };
+  await prisma.user.deleteMany({ where });
+  expect(await prisma.user.count({ where })).toBe(0);
   testEmails.clear();
 }
 
@@ -259,7 +263,11 @@ describe("POST /api/auth/register regression cases", () => {
 });
 
 function sendRegistration(body: object | string, target = app) {
-  return request(target).post(registerPath).type("json").send(body).then((response) => response);
+  const response = request(target).post(registerPath).type("json").send(body).then((result) => result);
+  pendingRegistrations.add(response);
+  const forget = () => { pendingRegistrations.delete(response); };
+  void response.then(forget, forget);
+  return response;
 }
 
 it("drains an in-flight registration before deleting its fixture", async () => {
