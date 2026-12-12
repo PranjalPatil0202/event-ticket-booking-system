@@ -688,3 +688,31 @@ describe("atomic booking cancellation", () => {
     await expectInventory(event.id, 2_147_483_647, 1);
   });
 });
+
+describe("cancellation request boundaries", () => {
+  it("rejects a non-JSON body without cancelling the booking", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const response = await cancel(booking.id, owner).type("form").send({ userId: randomUUID() });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Invalid cancellation request." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("rejects an oversized JSON body as invalid input without changing the booking", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const response = await cancel(booking.id, owner).send({ extra: "x".repeat(110 * 1024) });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Invalid cancellation request." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+});
