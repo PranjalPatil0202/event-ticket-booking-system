@@ -33,3 +33,10 @@ export function findBookingsByUserId(userId: string) {
     },
   });
 }
+
+export function findCancellationTarget(id: string, userId: string) {
+  return prisma.booking.findFirst({
+    where: { id, userId },
+    select: { eventId: true, status: true, event: { select: { dateTime: true } } },
+  });
+}

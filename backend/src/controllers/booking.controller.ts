@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
-import { bookEvent, listUserBookings } from "../services/booking.service.js";
-import { bookingRequestSchema, myBookingsQuerySchema } from "../validators/booking.validator.js";
+import { bookEvent, listUserBookings, validateCancellation } from "../services/booking.service.js";
+import { bookingIdSchema, bookingRequestSchema, cancelBookingSchema, myBookingsQuerySchema } from "../validators/booking.validator.js";
 import { eventIdSchema } from "../validators/event.validator.js";
 
 export const book: RequestHandler = async (req, res) => {
@@ -41,4 +41,20 @@ export const myBookings: RequestHandler = async (req, res) => {
     ...serializeBooking(booking),
     event: serializeEvent(event),
   })));
+};
+
+export const cancelBookingRequest: RequestHandler = async (req, res) => {
+  if (!req.auth) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const id = bookingIdSchema.safeParse(req.params.id);
+  if (!id.success || !cancelBookingSchema.safeParse(req.body).success) {
+    res.status(400).json({ error: "Invalid cancellation request." });
+    return;
+  }
+
+  await validateCancellation(id.data, req.auth.userId);
+  res.sendStatus(501);
 };

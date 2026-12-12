@@ -1,7 +1,9 @@
+import { BookingNotFoundError } from "../exceptions/booking-not-found.error.js";
+import type { BookingStatus } from "../generated/prisma/enums.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { createBookingRecord, findBookingsByUserId } from "../repositories/booking.repository.js";
+import { createBookingRecord, findBookingsByUserId, findCancellationTarget } from "../repositories/booking.repository.js";
 import { deductEventSeats, withLockedEvent } from "../repositories/event.repository.js";
 
 const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
@@ -28,4 +30,15 @@ function assertBookable(event: { dateTime: Date; availableSeats: number }, ticke
 
 export function listUserBookings(userId: string) {
   return findBookingsByUserId(userId);
+}
+
+export async function validateCancellation(id: string, userId: string) {
+  const booking = await findCancellationTarget(id, userId);
+  if (!booking) throw new BookingNotFoundError();
+  assertCancellationEligible(booking, booking.event.dateTime);
+}
+
+function assertCancellationEligible(booking: { status: BookingStatus }, dateTime: Date) {
+  if (booking.status !== "CONFIRMED") throw new EventConflictError("Booking is already cancelled.");
+  if (dateTime.getTime() <= Date.now()) throw new EventConflictError("Event has already started.");
 }

@@ -1,12 +1,28 @@
-import { Router, type ErrorRequestHandler } from "express";
-import { myBookings } from "../controllers/booking.controller.js";
+import express, { Router, type ErrorRequestHandler } from "express";
+import { cancelBookingRequest, myBookings } from "../controllers/booking.controller.js";
+import { BookingNotFoundError } from "../exceptions/booking-not-found.error.js";
+import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { authenticate } from "../middleware/authentication.middleware.js";
 
 export const bookingRouter = Router();
 
 bookingRouter.get("/me", authenticate, myBookings);
+bookingRouter.post("/:id/cancel", authenticate, express.json(), cancelBookingRequest);
 
-const handleBookingError: ErrorRequestHandler = (_error, _req, res, _next) => {
+const handleBookingError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof BookingNotFoundError) {
+    res.status(404).json({ error: error.message });
+    return;
+  }
+  if (error instanceof EventConflictError) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+  if (error instanceof URIError || (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed")) {
+    res.status(400).json({ error: "Invalid cancellation request." });
+    return;
+  }
+
   res.status(500).json({ error: "Internal server error." });
 };
 
