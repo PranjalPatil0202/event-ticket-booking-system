@@ -427,3 +427,111 @@ describe("booking concurrency", () => {
     await expectCommittedPurchases(event.id, 5, [booking], 1);
   });
 });
+
+describe("GET /api/bookings/me", () => {
+  const path = "/api/bookings/me";
+
+  function getMine(user: { id: string; role: Role }) {
+    return request(app).get(path).set("Authorization", authenticated(user));
+  }
+
+  function addBooking(userId: string, eventId: string, overrides: Partial<Prisma.BookingUncheckedCreateInput> = {}) {
+    return prisma.booking.create({
+      data: {
+        userId, eventId, ticketQuantity: 2, totalPrice: "41.25",
+        bookedAt: new Date("2079-12-01T10:30:00+05:30"), ...overrides,
+      },
+    });
+  }
+
+  it("rejects missing and invalid credentials", async () => {
+    const missing = await request(app).get(path);
+    const invalid = await request(app).get(path).set("Authorization", "Bearer invalid");
+
+    expect(missing.status).toBe(401);
+    expect(invalid.status).toBe(401);
+  });
+
+  it.each(["USER", "ADMIN"] as const)("returns only the authenticated %s account's bookings", async (role) => {
+    const owner = await seedUser(role);
+    const other = await seedUser();
+    const event = await seedEvent();
+    const own = await addBooking(owner.id, event.id);
+    await addBooking(other.id, event.id);
+
+    const response = await getMine(owner).set("X-User-Id", other.id);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((booking: { id: string }) => booking.id)).toEqual([own.id]);
+  });
+
+  it("returns an empty array even when other accounts have bookings", async () => {
+    const owner = await seedUser();
+    const other = await seedUser();
+    const event = await seedEvent();
+    await addBooking(other.id, event.id);
+
+    const response = await getMine(owner);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it("returns both statuses and past and future events with stored totals and only public fields", async () => {
+    const owner = await seedUser();
+    const past = await seedEvent({ dateTime: new Date("2079-12-31T08:00:00+05:30"), price: "50.00" });
+    const upcoming = await seedEvent({ price: "30.00" });
+    const confirmed = await addBooking(owner.id, past.id);
+    const cancelled = await addBooking(owner.id, upcoming.id, {
+      status: "CANCELLED", totalPrice: "23.70", bookedAt: new Date("2079-12-02T05:00:00Z"),
+    });
+
+    const response = await getMine(owner);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      {
+        id: cancelled.id, ticketQuantity: 2, totalPrice: "23.70",
+        bookedAt: "2079-12-02T05:00:00.000Z", status: "CANCELLED",
+        event: {
+          id: upcoming.id, eventCode: upcoming.eventCode, name: "Concert", venue: "Hall",
+          category: "Music", dateTime: "2080-01-02T00:00:00.000Z", price: "30.00",
+        },
+      },
+      {
+        id: confirmed.id, ticketQuantity: 2, totalPrice: "41.25",
+        bookedAt: "2079-12-01T05:00:00.000Z", status: "CONFIRMED",
+        event: {
+          id: past.id, eventCode: past.eventCode, name: "Concert", venue: "Hall",
+          category: "Music", dateTime: "2079-12-31T02:30:00.000Z", price: "50.00",
+        },
+      },
+    ]);
+  });
+
+  it("sorts by newest booking time then ascending UUID", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const [lowerId, higherId] = [randomUUID(), randomUUID()].sort();
+    const earlier = await addBooking(owner.id, event.id, { bookedAt: new Date("2079-01-01T00:00:00Z") });
+    await addBooking(owner.id, event.id, { id: higherId });
+    const later = await addBooking(owner.id, event.id, { bookedAt: new Date("2079-12-30T00:00:00Z") });
+    await addBooking(owner.id, event.id, { id: lowerId });
+
+    const response = await getMine(owner);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((booking: { id: string }) => booking.id))
+      .toEqual([later.id, lowerId, higherId, earlier.id]);
+  });
+
+  it("rejects attempts to supply query parameters", async () => {
+    const owner = await seedUser("ADMIN");
+    const other = await seedUser();
+
+    for (const query of [{ userId: other.id }, { sort: "asc" }, { status: ["CONFIRMED", "CANCELLED"] }]) {
+      const response = await getMine(owner).query(query);
+      expect(response.status).toBe(400);
+    }
+  });
+});
