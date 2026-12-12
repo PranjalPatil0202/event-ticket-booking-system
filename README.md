@@ -1,5 +1,22 @@
 # Event Ticket Booking System
 
+## Backend configuration and HTTP errors
+
+Start the backend with a PostgreSQL `DATABASE_URL`, a `JWT_SECRET` of at least 32 bytes, and `JWT_EXPIRES_IN=1h`. The server validates these settings and the optional `PORT` before listening. Store actual credentials and secrets outside Git. Tests require a separate secret and an explicit `DATABASE_URL` in `backend/.env.test` pointing to `event_ticket_booking_test`. Database integration suites check the live database name before fixture operations.
+
+Protected endpoints send `WWW-Authenticate: Bearer` for missing or invalid credentials. JSON endpoints return `415` with `{"error":"Unsupported JSON charset or encoding."}` when a request declares an unsupported charset or content encoding. Malformed and oversized JSON continue to return `400`. Unexpected server errors return a generic `500`.
+
+Registration and login each have a separate per-client fixed-window limit. Attempts count even if validation or authentication fails. Requests over the limit receive `429`, `Retry-After`, and `{"error":"Too many requests. Try again later."}`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | `900` | Length of each endpoint's limit window in seconds. |
+| `AUTH_REGISTER_RATE_LIMIT` | `5` | Registration attempts allowed per client per window. |
+| `AUTH_LOGIN_RATE_LIMIT` | `10` | Login attempts allowed per client per window. |
+| `TRUSTED_PROXY_CIDRS` | empty | Comma-separated proxy IP addresses or CIDRs. Leave empty for direct connections. |
+
+A deployment behind proxies must allowlist only its own trusted hops and ensure the edge proxy sanitizes incoming forwarding headers. With an empty allowlist, the backend uses the direct socket address. Limit counters are stored per process and reset when it restarts. Deployments requiring a global limit across replicas need to enforce it at shared ingress or use a shared rate-limit store.
+
 ## Admin event creation
 
 `POST /api/events` accepts a JSON body and requires an `Authorization: Bearer <ADMIN_JWT>` header. Obtain the token via `POST /api/auth/login` using an existing administrator account.
@@ -122,6 +139,6 @@ Cancellation takes the same event-row lock as purchases and admin event changes.
 
 `POST /api/events/:id/add-seats` requires a valid ADMIN Bearer JWT, an event UUID, and a JSON body such as `{"seats": 10}`. The only accepted field is a positive integer `seats` within PostgreSQL's integer range. Success returns `200` with the updated event in the standard event format. It preserves the event's other business fields and all booking history. The normal event `updatedAt` timestamp reflects the change.
 
-Missing or invalid authentication returns `401`, a USER receives `403`, invalid IDs or bodies return `400`, and a missing event returns `404`. Events at or after their start and increases that would overflow the integer column return `409` with no inventory change.
+Missing or invalid authentication returns `401`, a USER receives `403`, invalid IDs or bodies return `400`, and a missing event returns `404`. Events at or after their start and increases that would exceed the inventory capacity return `409` with no inventory change.
 
-Seat addition takes the same event-row lock as booking, cancellation, PUT and DELETE. It checks the event start after taking the lock and uses a bounded database increment. The dedicated ADMIN endpoint can add inventory even after bookings exist. Event PUT retains its booking-history restrictions.
+Seat addition takes the same event-row lock as booking, cancellation, PUT and DELETE. While holding the lock, it checks the event start and ensures available seats plus outstanding CONFIRMED tickets plus the requested increase fit within the PostgreSQL integer limit of 2,147,483,647. The confirmed quantity uses wide arithmetic and excludes CANCELLED bookings, whose seats were already restored. This reserve keeps enough space for otherwise eligible cancellations. The dedicated ADMIN endpoint can add inventory even after bookings exist. Event PUT retains its booking-history restrictions.
