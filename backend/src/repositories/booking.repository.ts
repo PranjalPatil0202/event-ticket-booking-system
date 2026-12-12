@@ -35,8 +35,22 @@ export function findBookingsByUserId(userId: string) {
 }
 
 export function findCancellationTarget(id: string, userId: string) {
-  return prisma.booking.findFirst({
-    where: { id, userId },
-    select: { eventId: true, status: true, event: { select: { dateTime: true } } },
+  return prisma.booking.findFirst({ where: { id, userId }, select: { eventId: true } });
+}
+
+export function findOwnedBooking(
+  transaction: Prisma.TransactionClient, id: string, userId: string, eventId: string,
+) {
+  return transaction.booking.findFirst({
+    where: { id, userId, eventId },
+    select: { id: true, status: true, ticketQuantity: true },
+  });
+}
+
+export function markBookingCancelled(transaction: Prisma.TransactionClient, id: string) {
+  return transaction.booking.update({
+    where: { id },
+    data: { status: "CANCELLED" },
+    select: { ...bookingFields, userId: true, eventId: true },
   });
 }

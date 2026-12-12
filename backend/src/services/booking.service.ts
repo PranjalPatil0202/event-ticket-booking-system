@@ -3,8 +3,8 @@ import type { BookingStatus } from "../generated/prisma/enums.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { createBookingRecord, findBookingsByUserId, findCancellationTarget } from "../repositories/booking.repository.js";
-import { deductEventSeats, withLockedEvent } from "../repositories/event.repository.js";
+import { createBookingRecord, findBookingsByUserId, findCancellationTarget, findOwnedBooking, markBookingCancelled } from "../repositories/booking.repository.js";
+import { deductEventSeats, restoreEventSeats, withLockedEvent } from "../repositories/event.repository.js";
 
 const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
 
@@ -32,10 +32,24 @@ export function listUserBookings(userId: string) {
   return findBookingsByUserId(userId);
 }
 
-export async function validateCancellation(id: string, userId: string) {
-  const booking = await findCancellationTarget(id, userId);
-  if (!booking) throw new BookingNotFoundError();
-  assertCancellationEligible(booking, booking.event.dateTime);
+export async function cancelBooking(id: string, userId: string) {
+  // Resolve the event ID without locking the booking. All mutations lock the event first.
+  const target = await findCancellationTarget(id, userId);
+  if (!target) throw new BookingNotFoundError();
+
+  return withLockedEvent(target.eventId, async (transaction, event) => {
+    if (!event) throw new BookingNotFoundError();
+    const booking = await findOwnedBooking(transaction, id, userId, event.id);
+    if (!booking) throw new BookingNotFoundError();
+    assertCancellationEligible(booking, event.dateTime);
+
+    const cancelled = await markBookingCancelled(transaction, booking.id);
+    if (!(await restoreEventSeats(transaction, event.id, booking.ticketQuantity))) {
+      throw new EventConflictError("Restoring seats would exceed the inventory limit.");
+    }
+
+    return cancelled;
+  });
 }
 
 function assertCancellationEligible(booking: { status: BookingStatus }, dateTime: Date) {

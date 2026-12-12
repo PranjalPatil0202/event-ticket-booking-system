@@ -84,7 +84,7 @@ Bookings use UUID IDs and reference an existing user and event. Both foreign key
 
 Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. When booking logic is added, calculate totals with decimal arithmetic configured for at least 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
 
-This migration adds the booking model and constraints. Cancellation and add-seats are deferred.
+This migration adds the booking model and constraints. Add-seats is deferred.
 
 ## Booking tickets
 
@@ -107,3 +107,13 @@ A price or inventory update that commits before booking supplies the values used
 `GET /api/bookings/me` requires a valid Bearer JWT and supports both USER and ADMIN accounts. It returns only the account's own bookings, including CONFIRMED and CANCELLED bookings for both past and upcoming events. Results sort by `bookedAt` descending, then booking ID ascending. No bookings returns `200` with `[]`. Query parameters are rejected with `400`, and missing or invalid credentials return `401`.
 
 Each row includes `id`, `ticketQuantity`, `totalPrice`, `bookedAt`, `status`, and an `event` object with `id`, `eventCode`, `name`, `venue`, `category`, `dateTime`, and `price`. Dates are UTC strings. Prices are fixed-scale decimal strings. `totalPrice` is the stored booking snapshot. `event.price` describes the current event record.
+
+## Cancel a booking
+
+`POST /api/bookings/:id/cancel` accepts a booking UUID and a valid Bearer JWT. Both USER and ADMIN accounts can cancel their own bookings. Omit the body or send an empty JSON object. Extra fields are rejected.
+
+Success returns `200` with the booking in the same format as ticket purchase, with status `CANCELLED`. The booking ID, owner, event, ticket quantity, price snapshot, and booking timestamp are preserved. The event gets back the original quantity of seats.
+
+Invalid credentials return `401`. Invalid UUIDs or bodies return `400`. Missing and other accounts' bookings both return `404`. Already cancelled bookings, events at or after their start instant, and inventory overflow return `409`.
+
+Cancellation takes the same event-row lock as purchases and admin event changes. It rereads the owner's booking and rechecks the event start under that lock. Status and restored seats commit together. An inventory overflow rolls back the status change.

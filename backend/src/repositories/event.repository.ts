@@ -96,3 +96,12 @@ export function withLockedEvent<T>(
 export async function deductEventSeats(transaction: Prisma.TransactionClient, id: string, tickets: number) {
   await transaction.event.update({ where: { id }, data: { availableSeats: { decrement: tickets } } });
 }
+
+export async function restoreEventSeats(transaction: Prisma.TransactionClient, id: string, tickets: number) {
+  // Bound the increment in PostgreSQL so the integer column cannot overflow.
+  const { count } = await transaction.event.updateMany({
+    where: { id, availableSeats: { lte: 2_147_483_647 - tickets } },
+    data: { availableSeats: { increment: tickets } },
+  });
+  return count === 1;
+}

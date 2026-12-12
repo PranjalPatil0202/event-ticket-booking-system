@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
-import { bookEvent, listUserBookings, validateCancellation } from "../services/booking.service.js";
+import { bookEvent, cancelBooking, listUserBookings } from "../services/booking.service.js";
 import { bookingIdSchema, bookingRequestSchema, cancelBookingSchema, myBookingsQuerySchema } from "../validators/booking.validator.js";
 import { eventIdSchema } from "../validators/event.validator.js";
 
@@ -55,6 +55,6 @@ export const cancelBookingRequest: RequestHandler = async (req, res) => {
     return;
   }
 
-  await validateCancellation(id.data, req.auth.userId);
-  res.sendStatus(501);
+  const booking = await cancelBooking(id.data, req.auth.userId);
+  res.status(200).json(serializeBooking(booking));
 };
