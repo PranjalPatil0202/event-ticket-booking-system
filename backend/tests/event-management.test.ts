@@ -225,3 +225,13 @@ it("return 404 for nonexistent and already deleted events", async () => {
   expect(missing.status).toBe(404);
   expect(repeated.body).toEqual({ error: "Event not found." });
 });
+
+it("report one successful delete under concurrent requests", async () => {
+  const event = await seedEvent();
+  const path = listPath + "/" + event.id;
+
+  const responses = await Promise.all([authorized("delete", path), authorized("delete", path)]);
+
+  expect(responses.map(({ status }) => status).sort()).toEqual([204, 404]);
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+});
