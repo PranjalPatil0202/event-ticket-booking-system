@@ -133,3 +133,13 @@ it("return 409 for a normalized code belonging to another event", async () => {
     eventCode: event.eventCode, name: event.name,
   });
 });
+
+it("allow an update to retain the same normalized event code", async () => {
+  const event = await seedEvent();
+
+  const response = await authorized("put", listPath + "/" + event.id)
+    .send({ ...updateBody(), eventCode: " " + event.eventCode.toLowerCase() + " " });
+
+  expect(response.status).toBe(200);
+  expect(response.body.eventCode).toBe(event.eventCode);
+});
