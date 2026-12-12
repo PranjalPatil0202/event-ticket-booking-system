@@ -799,3 +799,65 @@ describe("complete booking workflow", () => {
     await expectInventory(event.id, 3, 1);
   });
 });
+
+function addSeatsPath(id: string) {
+  return "/api/events/" + id + "/add-seats";
+}
+
+function addSeatsRequest(id: string, user: { id: string; role: Role }) {
+  return request(app).post(addSeatsPath(id)).set("Authorization", authenticated(user));
+}
+
+describe("admin seat addition validation", () => {
+  it("requires a valid JWT before adding seats", async () => {
+    const event = await seedEvent();
+    const missing = await request(app).post(addSeatsPath(event.id)).send({ seats: 1 });
+    const invalid = await request(app).post(addSeatsPath(event.id))
+      .set("Authorization", "Bearer invalid").send({ seats: 1 });
+
+    expect([missing.status, invalid.status]).toEqual([401, 401]);
+    await expectInventory(event.id, 3, 0);
+  });
+
+  it("forbids a USER from adding seats", async () => {
+    const [user, event] = await Promise.all([seedUser(), seedEvent()]);
+    const response = await addSeatsRequest(event.id, user).send({ seats: 1 });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden." });
+    await expectInventory(event.id, 3, 0);
+  });
+
+  it("rejects invalid event UUIDs and identifies a nonexistent event", async () => {
+    const admin = await seedUser("ADMIN");
+    for (const id of ["invalid", "%ZZ"]) {
+      expect((await addSeatsRequest(id, admin).send({ seats: 1 })).status).toBe(400);
+    }
+    const missing = await addSeatsRequest(randomUUID(), admin).send({ seats: 1 });
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual({ error: "Event not found." });
+  });
+
+  it("rejects invalid quantities, extra fields and malformed bodies without mutating inventory", async () => {
+    const [admin, event] = await Promise.all([seedUser("ADMIN"), seedEvent()]);
+    for (const body of [{}, { seats: 0 }, { seats: -1 }, { seats: 1.5 }, { seats: "2" },
+      { seats: 2_147_483_648 }, { seats: 1, availableSeats: 999 }, [{ seats: 1 }]]) {
+      expect((await addSeatsRequest(event.id, admin).send(body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await addSeatsRequest(event.id, admin)).status).toBe(400);
+    expect((await addSeatsRequest(event.id, admin).type("form").send({ seats: 1 })).status).toBe(400);
+    expect((await addSeatsRequest(event.id, admin).type("json").send("{")).status).toBe(400);
+    await expectInventory(event.id, 3, 0);
+  });
+
+  it("rejects adding seats at or after the event start", async () => {
+    const admin = await seedUser("ADMIN");
+    for (const dateTime of [now, new Date(now.getTime() - 1)]) {
+      const event = await seedEvent({ dateTime });
+      const response = await addSeatsRequest(event.id, admin).send({ seats: 1 });
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "Event has already started." });
+      await expectInventory(event.id, 3, 0);
+    }
+  });
+});
