@@ -54,3 +54,12 @@ export function markBookingCancelled(transaction: Prisma.TransactionClient, id: 
     select: { ...bookingFields, userId: true, eventId: true },
   });
 }
+
+export async function confirmedQuantityFits(transaction: Prisma.TransactionClient, eventId: string, capacity: bigint) {
+  const [result] = await transaction.$queryRaw<{ fits: boolean }[]>`
+    SELECT COALESCE(SUM("ticketQuantity"::bigint), 0) <= ${capacity}::bigint AS fits
+    FROM "Booking"
+    WHERE "eventId" = ${eventId}::uuid AND "status" = 'CONFIRMED'
+  `;
+  return result.fits;
+}

@@ -1,6 +1,6 @@
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
-import { hasBookingHistory } from "../repositories/booking.repository.js";
+import { confirmedQuantityFits, hasBookingHistory } from "../repositories/booking.repository.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { createEventRecord, deleteEventRecord, findUpcomingEvents, incrementEventSeats, updateEventRecord, withLockedEvent } from "../repositories/event.repository.js";
@@ -60,6 +60,12 @@ export function addEventSeats(id: string, seats: number) {
   return withLockedEvent(id, async (transaction, event) => {
     if (!event) throw new EventNotFoundError();
     if (event.dateTime.getTime() <= Date.now()) throw new EventConflictError("Event has already started.");
+
+    // Reserve space for all outstanding tickets while holding the event lock.
+    const remainingCapacity = 2_147_483_647n - BigInt(event.availableSeats) - BigInt(seats);
+    if (remainingCapacity < 0n || !(await confirmedQuantityFits(transaction, id, remainingCapacity))) {
+      throw new EventConflictError("Adding seats would exceed the inventory limit.");
+    }
 
     const updated = await incrementEventSeats(transaction, id, seats);
     if (!updated) throw new EventConflictError("Adding seats would exceed the inventory limit.");
