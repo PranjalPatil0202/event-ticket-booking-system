@@ -97,15 +97,12 @@ export async function deductEventSeats(transaction: Prisma.TransactionClient, id
   await transaction.event.update({ where: { id }, data: { availableSeats: { decrement: tickets } } });
 }
 
-export async function restoreEventSeats(transaction: Prisma.TransactionClient, id: string, tickets: number) {
+export async function incrementEventSeats(transaction: Prisma.TransactionClient, id: string, seats: number) {
   // Bound the increment in PostgreSQL so the integer column cannot overflow.
-  const { count } = await transaction.event.updateMany({
-    where: { id, availableSeats: { lte: 2_147_483_647 - tickets } },
-    data: { availableSeats: { increment: tickets } },
+  const [updated] = await transaction.event.updateManyAndReturn({
+    where: { id, availableSeats: { lte: 2_147_483_647 - seats } },
+    data: { availableSeats: { increment: seats } },
+    select: publicEventSelect,
   });
-  return count === 1;
-}
-
-export function findEventRecord(id: string) {
-  return prisma.event.findUnique({ where: { id }, select: publicEventSelect });
+  return updated ?? null;
 }

@@ -84,7 +84,7 @@ Bookings use UUID IDs and reference an existing user and event. Both foreign key
 
 Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. Booking totals are calculated with decimal arithmetic configured for 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
 
-This migration adds the booking model and constraints. Add-seats is deferred.
+This migration adds the booking model and constraints.
 
 ## Booking tickets
 
@@ -117,3 +117,11 @@ Success returns `200` with the booking in the same format as ticket purchase, wi
 Invalid credentials return `401`. Invalid UUIDs or bodies return `400`. Missing and other accounts' bookings both return `404`. Already cancelled bookings, events at or after their start instant, and inventory overflow return `409`.
 
 Cancellation takes the same event-row lock as purchases and admin event changes. It rereads the owner's booking and rechecks the event start under that lock. Status and restored seats commit together. An inventory overflow rolls back the status change.
+
+## Admin seat management
+
+`POST /api/events/:id/add-seats` requires a valid ADMIN Bearer JWT, an event UUID, and a JSON body such as `{"seats": 10}`. The only accepted field is a positive integer `seats` within PostgreSQL's integer range. Success returns `200` with the updated event in the standard event format. It preserves the event's other business fields and all booking history. The normal event `updatedAt` timestamp reflects the change.
+
+Missing or invalid authentication returns `401`, a USER receives `403`, invalid IDs or bodies return `400`, and a missing event returns `404`. Events at or after their start and increases that would overflow the integer column return `409` with no inventory change.
+
+Seat addition takes the same event-row lock as booking, cancellation, PUT and DELETE. It checks the event start after taking the lock and uses a bounded database increment. The dedicated ADMIN endpoint can add inventory even after bookings exist. Event PUT retains its booking-history restrictions.

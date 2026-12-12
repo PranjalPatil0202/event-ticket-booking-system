@@ -3,7 +3,7 @@ import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { hasBookingHistory } from "../repositories/booking.repository.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
-import { createEventRecord, deleteEventRecord, findEventRecord, findUpcomingEvents, updateEventRecord, withLockedEvent } from "../repositories/event.repository.js";
+import { createEventRecord, deleteEventRecord, findUpcomingEvents, incrementEventSeats, updateEventRecord, withLockedEvent } from "../repositories/event.repository.js";
 import type { EventWriteInput, EventSearchInput } from "../validators/event.validator.js";
 
 export async function createEvent(details: EventWriteInput) {
@@ -56,12 +56,14 @@ export function deleteEvent(id: string) {
   });
 }
 
-export async function validateEventSeatAddition(id: string) {
-  const event = await findEventRecord(id);
-  if (!event) throw new EventNotFoundError();
-  assertSeatAdditionOpen(event.dateTime);
-}
+export function addEventSeats(id: string, seats: number) {
+  return withLockedEvent(id, async (transaction, event) => {
+    if (!event) throw new EventNotFoundError();
+    if (event.dateTime.getTime() <= Date.now()) throw new EventConflictError("Event has already started.");
 
-function assertSeatAdditionOpen(dateTime: Date) {
-  if (dateTime.getTime() <= Date.now()) throw new EventConflictError("Event has already started.");
+    const updated = await incrementEventSeats(transaction, id, seats);
+    if (!updated) throw new EventConflictError("Adding seats would exceed the inventory limit.");
+
+    return updated;
+  });
 }

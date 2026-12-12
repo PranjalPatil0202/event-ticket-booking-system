@@ -4,7 +4,7 @@ import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { createBookingRecord, findBookingsByUserId, findCancellationTarget, findOwnedBooking, markBookingCancelled } from "../repositories/booking.repository.js";
-import { deductEventSeats, restoreEventSeats, withLockedEvent } from "../repositories/event.repository.js";
+import { deductEventSeats, incrementEventSeats, withLockedEvent } from "../repositories/event.repository.js";
 
 const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
 
@@ -44,7 +44,7 @@ export async function cancelBooking(id: string, userId: string) {
     assertCancellationEligible(booking, event.dateTime);
 
     const cancelled = await markBookingCancelled(transaction, booking.id);
-    if (!(await restoreEventSeats(transaction, event.id, booking.ticketQuantity))) {
+    if (!(await incrementEventSeats(transaction, event.id, booking.ticketQuantity))) {
       throw new EventConflictError("Restoring seats would exceed the inventory limit.");
     }
 

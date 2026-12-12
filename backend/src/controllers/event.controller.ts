@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
-import { createEvent, deleteEvent, listUpcomingEvents, updateEvent, validateEventSeatAddition } from "../services/event.service.js";
+import { addEventSeats, createEvent, deleteEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
 import { addSeatsSchema, eventWriteSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
 export const create: RequestHandler = async (req, res) => {
@@ -80,6 +80,6 @@ export const addSeats: RequestHandler = async (req, res) => {
     return;
   }
 
-  await validateEventSeatAddition(id.data);
-  res.sendStatus(501);
+  const event = await addEventSeats(id.data, input.data.seats);
+  res.json(serializeEvent(event));
 };
