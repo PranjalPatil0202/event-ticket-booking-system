@@ -1,0 +1,72 @@
+import { AlertCircle, LoaderCircle, X } from "lucide-react";
+import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from "react";
+
+type Variant = "primary" | "secondary" | "quiet";
+
+export function buttonClass(variant: Variant = "primary") {
+  return `button button--${variant}`;
+}
+
+export function Button({ variant, className = "", type = "button", ...props }: ComponentProps<"button"> & { variant?: Variant }) {
+  return <button type={type} className={`${buttonClass(variant)} ${className}`} {...props} />;
+}
+
+export function Input({ label, ...props }: ComponentProps<"input"> & { label: string }) {
+  const id = useId();
+  const inputId = props.id ?? id;
+  return (
+    <div className="field">
+      <label htmlFor={inputId}>{label}</label>
+      <input {...props} id={inputId} />
+    </div>
+  );
+}
+
+export function Card({ className = "", ...props }: ComponentProps<"section">) {
+  return <section className={`card ${className}`} {...props} />;
+}
+
+export function EmptyState({ icon, title, description, children }: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Card className="empty-state">
+      <span className="illustration" aria-hidden="true">{icon}</span>
+      <h2>{title}</h2>
+      <p>{description}</p>
+      {children}
+    </Card>
+  );
+}
+
+export function Loading({ label = "Loading…" }: { label?: string }) {
+  return <span className="feedback" role="status"><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />{label}</span>;
+}
+
+export function ErrorMessage({ children }: { children: ReactNode }) {
+  return <p className="feedback feedback--error" role="alert"><AlertCircle size={16} aria-hidden="true" />{children}</p>;
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  }, []);
+
+  return (
+    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} className="dialog">
+      <header className="flex items-center justify-between gap-4">
+        <h2 id={titleId}>{title}</h2>
+        <form method="dialog">
+          <Button variant="quiet" aria-label="Close dialog" type="submit"><X size={18} aria-hidden="true" /></Button>
+        </form>
+      </header>
+      {children}
+    </dialog>
+  );
+}
