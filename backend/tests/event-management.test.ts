@@ -83,3 +83,24 @@ it("require ADMIN for event updates", async () => {
 
   expect(response.status).toBe(403);
 });
+
+it("update and persist the full event as ADMIN", async () => {
+  const event = await seedEvent();
+  const details = updateBody();
+  const response = await authorized("put", listPath + "/" + event.id)
+    .send({ ...details, eventCode: " " + details.eventCode.toLowerCase() + " " });
+  const stored = await prisma.event.findUnique({ where: { id: event.id } });
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({
+    ...details,
+    id: event.id,
+    dateTime: "2099-01-03T10:30:00.000Z",
+    createdAt: event.createdAt.toISOString(),
+    updatedAt: expect.any(String),
+  });
+  expect(stored).toMatchObject({
+    ...details, id: event.id, dateTime: new Date(details.dateTime), price: stored?.price,
+  });
+  expect(stored?.price.toFixed(2)).toBe(details.price);
+});
