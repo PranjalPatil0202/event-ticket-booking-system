@@ -1,12 +1,62 @@
-import { TicketCheck } from "lucide-react";
-import { EmptyState } from "../components/ui";
+import { CheckCircle2, TicketCheck } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import type { PersonalBooking } from "../api/contracts";
+import { BookingCard } from "../bookings/booking-card";
+import { CancellationDialog } from "../bookings/cancellation-dialog";
+import { cancellationBlock, ticketLabel } from "../bookings/cancellation";
+import { useBookingHistory } from "../bookings/use-booking-history";
+import { Button, Card, EmptyState, ErrorMessage, Loading, buttonClass } from "../components/ui";
+import { useEventClock } from "../events/use-event-clock";
 
 export function Bookings() {
+  const { bookings, loading, error, refresh } = useBookingHistory();
+  const events = useMemo(() => bookings.map(({ event }) => event), [bookings]);
+  const now = useEventClock(events);
+  const [selected, setSelected] = useState<PersonalBooking | null>(null);
+  const [cancelled, setCancelled] = useState<{ name: string; quantity: number }>();
+  const latest = selected ? bookings.find((booking) => booking.id === selected.id) : undefined;
+  const active = latest ?? selected;
+
   return (
     <>
-      <h1 className="page-title">My bookings</h1>
-      <EmptyState icon={<TicketCheck size={28} />} title="Your tickets"
-        description="Booking history will be available here when ticket booking is connected." />
+      <header className="booking-page-heading">
+        <h1 className="page-title">My bookings</h1>
+        <p className="muted">Your upcoming tickets and booking history.</p>
+      </header>
+      {cancelled && <div role="status" className="booking-success">
+        <CheckCircle2 size={22} aria-hidden="true" />
+        <div>
+          <strong>Booking cancelled</strong>
+          <p>{ticketLabel(cancelled.quantity)} released for {cancelled.name}.</p>
+        </div>
+        <Button variant="quiet" onClick={() => setCancelled(undefined)}>Dismiss</Button>
+      </div>}
+      <div className="event-results">
+        {loading ? <Card className="event-result-state"><Loading label="Loading bookings…" /></Card>
+          : error ? <Card className="event-result-state">
+            <ErrorMessage>{error}</ErrorMessage>
+            <Button variant="secondary" onClick={refresh}>Try again</Button>
+          </Card>
+          : bookings.length ? <div className="booking-history-grid">
+            {bookings.map((booking) => (
+              <BookingCard key={booking.id} booking={booking} blocked={cancellationBlock(booking, now)}
+                onCancel={() => setSelected(booking)} />
+            ))}
+          </div>
+          : <EmptyState icon={<TicketCheck size={28} />} title="No bookings yet"
+            description="Tickets you book will appear here.">
+            <Link to="/dashboard" className={buttonClass()}>Discover events</Link>
+          </EmptyState>}
+      </div>
+      {active && <CancellationDialog key={active.id} booking={active} refreshing={loading}
+        blocked={error ? "Booking status could not be refreshed." : latest ? cancellationBlock(latest, now) : "This booking is no longer available."}
+        onClose={() => setSelected(null)} onConflict={refresh}
+        onCancelled={(booking) => {
+          setCancelled({ name: active.event.name, quantity: booking.ticketQuantity });
+          setSelected(null);
+          refresh();
+        }} />}
     </>
   );
 }

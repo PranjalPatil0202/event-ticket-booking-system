@@ -7,7 +7,8 @@ import { BookingDialog } from "../events/booking-dialog";
 import { EventCard } from "../events/event-card";
 import { EventFilters } from "../events/event-filters";
 import { formatPrice } from "../events/event-format";
-import { useEventClock, useEvents } from "../events/use-events";
+import { useEventClock } from "../events/use-event-clock";
+import { useEvents } from "../events/use-events";
 
 export function Dashboard() {
   const { session } = useSession();

@@ -148,3 +148,25 @@ a { text-decoration: none; }
 @media (max-width: 640px) {
   .event-grid, .event-filter-grid, .event-filter-bounds { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.booking-page-heading { margin-block: 1.4rem 1.2rem; }
+.booking-page-heading .page-title { margin-block: 0 .45rem; }
+.booking-history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem; }
+.booking-history-card { min-width: 0; display: flex; flex-direction: column; }
+.booking-card-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .4rem .75rem; padding: 1.15rem; }
+.booking-card-heading h2 { grid-column: 1 / -1; font-size: 1.35rem; font-weight: 740; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.booking-card-heading p { grid-column: 1 / -1; display: flex; align-items: center; gap: .45rem; color: var(--color-muted); font-size: .9rem; overflow-wrap: anywhere; }
+.booking-card-heading p svg { flex: none; color: var(--color-accent-hover); }
+.booking-status { justify-self: end; border-radius: 999px; padding: .25rem .63rem; font-size: .78rem; font-weight: 700; }
+.booking-status--confirmed { color: #135b35; background: #e8f6ee; }
+.booking-status--cancelled { color: var(--color-muted); background: var(--color-canvas); box-shadow: inset 0 0 0 1px var(--color-line); }
+.booking-card-details { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-inline: 1.15rem; padding: 1rem 0; border-block: 1px solid var(--color-line); }
+.booking-card-details dt, .booking-card-footer p { color: var(--color-muted); font-size: .82rem; }
+.booking-card-details dd { font-size: .94rem; font-weight: 650; overflow-wrap: anywhere; }
+.booking-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; padding: .95rem 1.15rem 1.15rem; }
+.cancellation-copy { color: var(--color-muted); margin-block: .85rem 1.25rem; }
+.cancellation-form { display: grid; gap: .8rem; }
+@media (max-width: 720px) {
+  .booking-history-grid { grid-template-columns: minmax(0, 1fr); }
+}

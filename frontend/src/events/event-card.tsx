@@ -2,7 +2,7 @@ import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { useId } from "react";
 import type { Event } from "../api/contracts";
 import { Button, Card } from "../components/ui";
-import { eventStart, formatPrice, seatLabel } from "./event-format";
+import { formatDateTime, formatPrice, seatLabel } from "./event-format";
 
 export function EventCard({ event, started, onBook }: { event: Event; started: boolean; onBook: () => void }) {
   const titleId = useId();
@@ -15,7 +15,7 @@ export function EventCard({ event, started, onBook }: { event: Event; started: b
       </div>
       <div className="event-card-body">
         <ul className="event-meta">
-          <li><CalendarDays size={17} aria-hidden="true" /><time dateTime={event.dateTime}>{eventStart(event.dateTime)}</time></li>
+          <li><CalendarDays size={17} aria-hidden="true" /><time dateTime={event.dateTime}>{formatDateTime(event.dateTime)}</time></li>
           <li><MapPin size={17} aria-hidden="true" /><span>{event.venue}</span></li>
           <li><Ticket size={17} aria-hidden="true" /><span>{started ? "Event started" : seatLabel(event.availableSeats)}</span></li>
         </ul>

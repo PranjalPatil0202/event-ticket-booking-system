@@ -3,7 +3,7 @@ import { ApiError } from "../api/client";
 import type { Booking, Event } from "../api/contracts";
 import { useSession } from "../auth/session";
 import { Button, Dialog, ErrorMessage, Input, Loading } from "../components/ui";
-import { eventStart, formatPrice, seatLabel } from "./event-format";
+import { formatDateTime, formatPrice, seatLabel } from "./event-format";
 
 function ticketCount(value: string) {
   const quantity = Number(value);
@@ -72,7 +72,7 @@ export function BookingDialog({
 
   return (
     <Dialog title={`Book ${event.name}`} onClose={onClose} canClose={!pending}>
-      <p className="booking-meta">{event.venue} · {eventStart(event.dateTime)}</p>
+      <p className="booking-meta">{event.venue} · {formatDateTime(event.dateTime)}</p>
       <dl className="booking-summary">
         <div><dt>Price per ticket</dt><dd>{formatPrice(event.price)}</dd></div>
         <div><dt>Availability</dt><dd>{refreshing ? "Checking seats…" : started ? "Event started" : availabilityUnknown ? "Unavailable" : seatLabel(event.availableSeats)}</dd></div>

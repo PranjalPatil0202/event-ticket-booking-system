@@ -1,6 +1,6 @@
 # Frontend
 
-Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Registration and sign-in use the real Express API. The event dashboard uses the live search and booking APIs. Booking history and admin data operations are reserved for later phases. No demo event or account records are supplied.
+Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Registration and sign-in use the real Express API. The event dashboard uses the live search and booking APIs. My Bookings shows owner-only history and supports cancellation. Admin data operations are reserved for a later phase. No demo event or account records are supplied.
 
 ## Start locally
 
@@ -40,3 +40,7 @@ The JWT stays in React memory for this tab. Refreshing or closing the page disca
 The dashboard lists real upcoming events and combines the submitted name, venue, category, date and price filters through the search API. Date bounds cover full UTC days. Event times display in the browser's local timezone. Prices use the API's decimal strings without assuming a currency.
 
 The booking dialog estimates the total using integer hundredths. Confirmation uses the server's stored total. The dashboard reloads availability after a successful booking or a server-side inventory conflict, and a rejected JWT returns the user to sign-in.
+
+## Booking history and cancellation
+
+My Bookings preserves the server's history order and displays the original stored total for both confirmed and cancelled bookings. A confirmed booking can be cancelled before the event starts. The dialog asks for confirmation, and the history reloads after success or a conflict. Discover fetches current inventory when opened again, including seats restored by cancellation.

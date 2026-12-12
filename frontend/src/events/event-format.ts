@@ -3,7 +3,7 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
-export function eventStart(value: string) {
+export function formatDateTime(value: string) {
   return dateTime.format(new Date(value));
 }
 
