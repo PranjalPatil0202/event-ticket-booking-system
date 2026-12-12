@@ -45,10 +45,27 @@ Creation requires all seven request fields. Required text is trimmed and must be
 
 Prices are decimal strings in requests and responses. A request price has up to ten integer digits and up to two fractional digits in ordinary decimal notation, with no sign, exponent, or extra leading zeros. Zero is allowed. PostgreSQL stores the value using `DECIMAL(12,2)` and responses always display two decimal places. Inventory is a nonnegative PostgreSQL integer, including zero. The start time requires an ISO 8601 date-time with a timezone offset or `Z`. Responses serialize timestamps as UTC at millisecond precision. The ID and timestamps are system-managed.
 
+## Upcoming events and search
+
+Both endpoints require `Authorization: Bearer <JWT>` and accept USER and ADMIN accounts.
+
+- `GET /api/events` lists upcoming events and accepts no query parameters.
+- `GET /api/events/search` supports the optional query parameters below. Without filters it returns the same collection as the listing.
+
+| Parameter | Matching rule |
+| --- | --- |
+| `name`, `venue`, `category` | Case-insensitive substring. Surrounding whitespace is trimmed. Percent, underscore, and backslash are literal characters. |
+| `dateFrom`, `dateTo` | Inclusive event start bounds. Supply ISO 8601 date-times with `Z` or an explicit offset. |
+| `minPrice`, `maxPrice` | Inclusive decimal bounds. Use the same nonnegative precision and scale as event creation. |
+
+All supplied filters must match. Each parameter can appear once. Unknown, malformed, blank, invalid, and reversed filters return HTTP `400`. Percent-encode reserved query characters, including a positive timezone offset's plus sign.
+
+For example, `GET /api/events/search?name=craft&minPrice=0&maxPrice=1250.50` returns HTTP `200` with an array of event objects in the same format as creation. Events must start strictly after the current instant. Sold-out events remain visible. Results are sorted by start time, then ascending ID. No matches returns `[]`.
+
 ## Rules for later Event Management prompts
 
-- Listing and search will include only strictly upcoming events, including sold-out events. An event that has reached its start time is ineligible for booking.
+- An event that has reached its start time is ineligible for booking.
 - `PUT` will require every editable field. The event code will be editable and subject to the same normalization and uniqueness rules as creation. Rescheduling will require a strictly future start.
 - Booking-dependent update and deletion rules are deferred to the Booking feature. Event deletion must preserve booking history and avoid cascade deletion.
 
-The current implementation exposes only event creation. The `20261211010000_create_event` migration adds the Event table, its constraints, and indexes on start time with ID and on price.
+The `20261211010000_create_event` migration adds the Event table, its constraints, and indexes on start time with ID and on price.
