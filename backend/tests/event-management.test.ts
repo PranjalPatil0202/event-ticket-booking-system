@@ -104,3 +104,11 @@ it("update and persist the full event as ADMIN", async () => {
   });
   expect(stored?.price.toFixed(2)).toBe(details.price);
 });
+
+it("reject invalid event IDs on update", async () => {
+  for (const id of ["not-a-uuid", "%ZZ"]) {
+    const response = await authorized("put", listPath + "/" + id).send(updateBody());
+
+    expect(response.status, id).toBe(400);
+  }
+});
