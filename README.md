@@ -62,10 +62,18 @@ All supplied filters must match. Each parameter can appear once. Unknown, malfor
 
 For example, `GET /api/events/search?name=craft&minPrice=0&maxPrice=1250.50` returns HTTP `200` with an array of event objects in the same format as creation. Events must start strictly after the current instant. Sold-out events remain visible. Results are sorted by start time, then ascending ID. No matches returns `[]`.
 
+## Admin event updates and deletion
+
+Both endpoints require `Authorization: Bearer <ADMIN_JWT>` and a UUID event ID.
+
+- `PUT /api/events/:id` replaces all seven editable fields. Send the same JSON shape as creation, including the event code. It returns `200` with the updated event in the creation response format. The existing ID and creation timestamp are preserved, and PostgreSQL stores the updated values. Retaining the event's normalized code is allowed. Another event's code returns `409`.
+- `DELETE /api/events/:id` removes the event. It returns `204` with an empty body. The deleted event disappears from listing and search. Repeating the request returns `404`.
+
+Both endpoints return `401` for missing or invalid authentication, `403` for a USER, `400` for an invalid ID, and `404` for a missing event. PUT also returns `400` for incomplete or invalid bodies, including system-managed fields or starts at or before the current instant. Decimal strings, UTC serialization, and zero values follow the creation rules.
+
 ## Rules for later Event Management prompts
 
 - An event that has reached its start time is ineligible for booking.
-- `PUT` will require every editable field. The event code will be editable and subject to the same normalization and uniqueness rules as creation. Rescheduling will require a strictly future start.
 - Booking-dependent update and deletion rules are deferred to the Booking feature. Event deletion must preserve booking history and avoid cascade deletion.
 
 The `20261211010000_create_event` migration adds the Event table, its constraints, and indexes on start time with ID and on price.
