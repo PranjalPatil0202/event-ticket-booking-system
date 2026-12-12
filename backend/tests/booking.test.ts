@@ -535,3 +535,76 @@ describe("GET /api/bookings/me", () => {
     }
   });
 });
+
+function cancelPath(id: string) {
+  return "/api/bookings/" + id + "/cancel";
+}
+
+function cancel(id: string, user: { id: string; role: Role }) {
+  return request(app).post(cancelPath(id)).set("Authorization", authenticated(user));
+}
+
+function confirmedBooking(userId: string, eventId: string) {
+  return prisma.booking.create({ data: { userId, eventId, ticketQuantity: 2, totalPrice: "41.25" } });
+}
+
+describe("booking cancellation", () => {
+  it("requires valid authentication to cancel", async () => {
+    const missing = await request(app).post(cancelPath(randomUUID()));
+    const invalid = await request(app).post(cancelPath(randomUUID())).set("Authorization", "Bearer bad");
+    expect([missing.status, invalid.status]).toEqual([401, 401]);
+  });
+
+  it.each(["USER", "ADMIN"] as const)("hides another owner's booking from %s", async (role) => {
+    const owner = await seedUser();
+    const other = await seedUser(role);
+    const event = await seedEvent();
+    const booking = await confirmedBooking(owner.id, event.id);
+    const missing = await cancel(randomUUID(), other);
+    const forbidden = await cancel(booking.id, other);
+
+    expect(missing.status).toBe(404);
+    expect(forbidden.status).toBe(404);
+    expect(missing.body).toEqual({ error: "Booking not found." });
+    expect(forbidden.body).toEqual(missing.body);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("rejects invalid UUIDs and unexpected body fields", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const booking = await confirmedBooking(owner.id, event.id);
+    expect((await cancel("invalid", owner)).status).toBe(400);
+    expect((await cancel("%ZZ", owner)).status).toBe(400);
+    expect((await cancel(booking.id, owner).send({ status: "CANCELLED" })).status).toBe(400);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("rejects an already cancelled booking without restoring seats", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const booking = await seedHistory(event.id, owner.id);
+    const response = await cancel(booking.id, owner);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Booking is already cancelled." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("rejects cancellation at or after the event start without writing", async () => {
+    const owner = await seedUser();
+    for (const dateTime of [now, new Date(now.getTime() - 1)]) {
+      const event = await seedEvent({ dateTime });
+      const booking = await confirmedBooking(owner.id, event.id);
+      const response = await cancel(booking.id, owner);
+
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "Event has already started." });
+      expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+      await expectInventory(event.id, 3, 1);
+    }
+  });
+});
