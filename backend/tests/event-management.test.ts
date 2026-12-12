@@ -211,3 +211,17 @@ it("reject invalid event IDs on deletion", async () => {
   expect(response.status).toBe(400);
   expect(response.body).toEqual({ error: "Invalid event ID." });
 });
+
+it("return 404 for nonexistent and already deleted events", async () => {
+  const event = await seedEvent();
+  const path = listPath + "/" + event.id;
+  const first = await authorized("delete", path);
+
+  const repeated = await authorized("delete", path);
+  const missing = await authorized("delete", listPath + "/" + randomUUID());
+
+  expect(first.status).toBe(204);
+  expect(repeated.status).toBe(404);
+  expect(missing.status).toBe(404);
+  expect(repeated.body).toEqual({ error: "Event not found." });
+});
