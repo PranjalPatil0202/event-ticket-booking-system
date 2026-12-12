@@ -106,7 +106,7 @@ it.each(["0", "-1"])("rejects a ticket quantity of %s", async (tickets) => {
   await expect(insertBooking({ tickets })).rejects.toMatchObject(databaseError("23514"));
 });
 
-it("stores the maximum representable booking value without losing cents", async () => {
+it("stores the maximum booking value from event limits without losing cents", async () => {
   await insertBooking({ tickets: String(maxTickets), total: maxBookingTotal });
 
   const rows = await prisma.$queryRaw`
@@ -127,6 +127,8 @@ it.each(["-0.01", "NaN"])("rejects an invalid monetary total of %s", async (tota
 });
 
 it("allows bookings for free events", async () => {
+  await prisma.event.update({ where: { id: eventId }, data: { price: "0.00" } });
+
   await expect(insertBooking({ total: "0.00" })).resolves.toBe(1);
 });
 
@@ -139,9 +141,15 @@ it("preserves booking history when a user or event is deleted", async () => {
   await prisma.$executeRaw`UPDATE "Booking" SET status = 'CANCELLED' WHERE id = ${bookingId}::uuid`;
 
   await expect(prisma.$executeRaw`DELETE FROM "User" WHERE id = ${userId}::uuid`)
-    .rejects.toMatchObject(databaseError("23503"));
+    .rejects.toMatchObject({
+      code: "P2010",
+      meta: { code: expect.stringMatching(/^(23001|23503)$/), message: expect.stringContaining("Booking_userId_fkey") },
+    });
   await expect(prisma.$executeRaw`DELETE FROM "Event" WHERE id = ${eventId}::uuid`)
-    .rejects.toMatchObject(databaseError("23503"));
+    .rejects.toMatchObject({
+      code: "P2010",
+      meta: { code: expect.stringMatching(/^(23001|23503)$/), message: expect.stringContaining("Booking_eventId_fkey") },
+    });
 
   const rows = await prisma.$queryRaw`SELECT status::text FROM "Booking" WHERE id = ${bookingId}::uuid`;
   expect(rows).toEqual([{ status: "CANCELLED" }]);

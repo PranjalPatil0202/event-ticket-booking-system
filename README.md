@@ -77,3 +77,11 @@ Both endpoints return `401` for missing or invalid authentication, `403` for a U
 - Booking-dependent update and deletion rules are deferred to the Booking feature. Event deletion must preserve booking history and avoid cascade deletion.
 
 The `20261211010000_create_event` migration adds the Event table, its constraints, and indexes on start time with ID and on price.
+
+## Booking database foundation
+
+Bookings use UUID IDs and reference an existing user and event. Both foreign keys use `ON DELETE RESTRICT` so confirmed and cancelled bookings remain in history. Each foreign key is indexed together with `bookedAt` for chronological lookups. PostgreSQL supplies the booking timestamp and the initial `CONFIRMED` status. The other allowed status is `CANCELLED`.
+
+Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. When booking logic is added, calculate totals with decimal arithmetic configured for at least 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
+
+This migration adds the booking model and constraints. Booking APIs, quantity limits tied to availability, seat changes, cancellation, and booking-aware mutation responses are deferred.
