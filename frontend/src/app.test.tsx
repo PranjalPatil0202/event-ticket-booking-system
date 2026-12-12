@@ -15,7 +15,7 @@ beforeEach(() => {
   transport.mockReset();
   transport.mockImplementation(async (url) => {
     if (String(url) === "/api/health") return Response.json({ status: "ok" });
-    if (String(url) === "/api/events") return Response.json([]);
+    if (String(url) === "/api/events" || String(url) === "/api/bookings/me") return Response.json([]);
     throw new Error("Unexpected request");
   });
   vi.stubGlobal("fetch", transport);
