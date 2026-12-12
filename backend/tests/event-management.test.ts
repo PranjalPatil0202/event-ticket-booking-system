@@ -7,8 +7,8 @@ import type { Prisma } from "../src/generated/prisma/client.js";
 import type { Role } from "../src/generated/prisma/enums.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 
-const now = new Date("2099-01-01T00:00:00.000Z");
-const upcoming = new Date("2099-01-02T00:00:00.000Z");
+const now = new Date("2098-01-01T00:00:00.000Z");
+const upcoming = new Date("2098-01-02T00:00:00.000Z");
 const listPath = "/api/events";
 const searchPath = "/api/events/search";
 const fixtureIds = new Set<string>();
@@ -66,7 +66,7 @@ function updateBody() {
     name: "Updated conference",
     venue: "Updated hall",
     category: "Music",
-    dateTime: "2099-01-03T16:00:00+05:30",
+    dateTime: "2098-01-03T16:00:00+05:30",
     price: "125.50",
     availableSeats: 0,
   };
@@ -95,7 +95,7 @@ it("update and persist the full event as ADMIN", async () => {
   expect(response.body).toEqual({
     ...details,
     id: event.id,
-    dateTime: "2099-01-03T10:30:00.000Z",
+    dateTime: "2098-01-03T10:30:00.000Z",
     createdAt: event.createdAt.toISOString(),
     updatedAt: expect.any(String),
   });
@@ -111,4 +111,11 @@ it("reject invalid event IDs on update", async () => {
 
     expect(response.status, id).toBe(400);
   }
+});
+
+it("return 404 when the event to update does not exist", async () => {
+  const response = await authorized("put", listPath + "/" + randomUUID()).send(updateBody());
+
+  expect(response.status).toBe(404);
+  expect(response.body).toEqual({ error: "Event not found." });
 });
