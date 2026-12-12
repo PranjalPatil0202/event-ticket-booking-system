@@ -82,7 +82,7 @@ The `20261211010000_create_event` migration adds the Event table, its constraint
 
 Bookings use UUID IDs and reference an existing user and event. Both foreign keys use `ON DELETE RESTRICT` so confirmed and cancelled bookings remain in history. Each foreign key is indexed together with `bookedAt` for chronological lookups. PostgreSQL supplies the booking timestamp and the initial `CONFIRMED` status. The other allowed status is `CANCELLED`.
 
-Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. When booking logic is added, calculate totals with decimal arithmetic configured for at least 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
+Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. Booking totals are calculated with decimal arithmetic configured for 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
 
 This migration adds the booking model and constraints. Add-seats is deferred.
 
@@ -98,7 +98,7 @@ Once any booking exists, including a cancelled booking, event deletion returns `
 
 ### Concurrent booking and event changes
 
-Booking, event PUT, and event DELETE use a PostgreSQL Read Committed transaction and acquire `SELECT … FOR UPDATE` on the event row before reading its current state. Once a booking has the lock, it checks the start time and inventory again. Seat deduction and the confirmed booking with its exact price snapshot commit together. A failed insert rolls back the seat change.
+Booking, cancellation, event PUT, and event DELETE use a PostgreSQL Read Committed transaction and acquire `SELECT … FOR UPDATE` on the event row before reading its current state. Once a booking has the lock, it checks the start time and inventory again. Seat deduction and the confirmed booking with its exact price snapshot commit together. A failed insert rolls back the seat change.
 
 A price or inventory update that commits before booking supplies the values used by the booking. If booking commits first, event PUT preserves protected fields and DELETE returns `409`. If deletion commits first, the waiting booking returns `404`. Integration tests hold an event lock from an independent connection and inspect PostgreSQL's wait queue before releasing it. This also tests a booking that reaches the exact start boundary while it waits.
 
@@ -110,7 +110,7 @@ Each row includes `id`, `ticketQuantity`, `totalPrice`, `bookedAt`, `status`, an
 
 ## Cancel a booking
 
-`POST /api/bookings/:id/cancel` accepts a booking UUID and a valid Bearer JWT. Both USER and ADMIN accounts can cancel their own bookings. Omit the body or send an empty JSON object. Extra fields are rejected.
+`POST /api/bookings/:id/cancel` accepts a booking UUID and a valid Bearer JWT. Both USER and ADMIN accounts can cancel their own bookings. Omit the body or send an empty JSON object. Non-JSON bodies, malformed JSON, oversized JSON, and extra fields return HTTP `400`.
 
 Success returns `200` with the booking in the same format as ticket purchase, with status `CANCELLED`. The booking ID, owner, event, ticket quantity, price snapshot, and booking timestamp are preserved. The event gets back the original quantity of seats.
 

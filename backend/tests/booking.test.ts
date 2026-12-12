@@ -716,3 +716,86 @@ describe("cancellation request boundaries", () => {
     await expectInventory(event.id, 3, 1);
   });
 });
+
+describe("complete booking workflow", () => {
+  it("preserves history through creation, multiple buyers, cancellation and rebooking", async () => {
+    const [admin, firstBuyer, secondBuyer] = await Promise.all([seedUser("ADMIN"), seedUser(), seedUser()]);
+    const details = {
+      eventCode: "BOOK-API-" + randomUUID().toUpperCase(), name: "Evening show", venue: "Hall",
+      category: "Music", dateTime: "2080-01-02T00:00:00.000Z", price: "12.35", availableSeats: 3,
+    };
+    const created = await request(app).post("/api/events").set("Authorization", authenticated(admin)).send(details);
+    if (created.status === 201 && typeof created.body.id === "string") events.add(created.body.id);
+    expect(created.status).toBe(201);
+    const eventId: string = created.body.id;
+    const eventPath = "/api/events/" + eventId;
+    const purchase = (buyer: typeof firstBuyer, tickets: number) =>
+      request(app).post(bookPath(eventId)).set("Authorization", authenticated(buyer)).send({ tickets });
+    const history = (buyer: typeof firstBuyer) =>
+      request(app).get("/api/bookings/me").set("Authorization", authenticated(buyer));
+
+    const first = await purchase(firstBuyer, 2);
+    const second = await purchase(secondBuyer, 1);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    await expectInventory(eventId, 0, 2);
+    expect((await history(firstBuyer)).body).toEqual([
+      expect.objectContaining({ id: first.body.id, status: "CONFIRMED", totalPrice: "24.70" }),
+    ]);
+
+    expect((await cancel(first.body.id, firstBuyer)).status).toBe(200);
+    await expectInventory(eventId, 2, 2);
+    expect((await cancel(second.body.id, secondBuyer)).status).toBe(200);
+    await expectInventory(eventId, 3, 2);
+
+    const deleted = await request(app).delete(eventPath).set("Authorization", authenticated(admin));
+    const repriced = await request(app).put(eventPath).set("Authorization", authenticated(admin))
+      .send({ ...details, price: "13.00" });
+    const renamed = await request(app).put(eventPath).set("Authorization", authenticated(admin))
+      .send({ ...details, name: "Evening show encore" });
+    expect([deleted.status, repriced.status, renamed.status]).toEqual([409, 409, 200]);
+
+    const rebooked = await purchase(firstBuyer, 3);
+    expect(rebooked.status).toBe(201);
+    await expectInventory(eventId, 0, 3);
+
+    const firstHistory = await history(firstBuyer);
+    expect(firstHistory.status).toBe(200);
+    expect(firstHistory.body).toHaveLength(2);
+    expect(firstHistory.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: first.body.id, totalPrice: first.body.totalPrice, bookedAt: first.body.bookedAt, status: "CANCELLED",
+        event: expect.objectContaining({ name: "Evening show encore", price: "12.35" }),
+      }),
+      expect.objectContaining({ id: rebooked.body.id, status: "CONFIRMED", totalPrice: "37.05" }),
+    ]));
+    expect((await history(secondBuyer)).body).toEqual([
+      expect.objectContaining({
+        id: second.body.id, status: "CANCELLED", totalPrice: second.body.totalPrice, bookedAt: second.body.bookedAt,
+      }),
+    ]);
+
+    vi.setSystemTime(new Date(details.dateTime));
+    const purchaseAtStart = await purchase(secondBuyer, 1);
+    const cancelAtStart = await cancel(rebooked.body.id, firstBuyer);
+    for (const response of [purchaseAtStart, cancelAtStart]) {
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "Event has already started." });
+    }
+    expect(await prisma.booking.findUnique({ where: { id: rebooked.body.id } }))
+      .toMatchObject({ status: "CONFIRMED" });
+    await expectInventory(eventId, 0, 3);
+  });
+
+  it("rejects malformed JSON without mutating a confirmed booking", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent();
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const response = await cancel(booking.id, owner).type("json").send("{");
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Invalid cancellation request." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+});
