@@ -12,6 +12,7 @@ eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create
 eventRouter.get("/", authenticate, list);
 eventRouter.get("/search", authenticate, search);
 eventRouter.put("/:id", authenticate, requireRole("ADMIN"), express.json(), update);
+eventRouter.delete("/:id", authenticate, (_req, res) => { res.sendStatus(501); });
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof EventNotFoundError) {
