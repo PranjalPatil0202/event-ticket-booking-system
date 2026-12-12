@@ -180,3 +180,9 @@ it("require authentication for event deletion", async () => {
 
   expect(response.status).toBe(401);
 });
+
+it("require ADMIN for event deletion", async () => {
+  const response = await authorized("delete", listPath + "/" + randomUUID(), "USER");
+
+  expect(response.status).toBe(403);
+});
