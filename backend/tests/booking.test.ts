@@ -119,3 +119,107 @@ it("rejects quantities above remaining inventory without writing", async () => {
   expect(response.body).toEqual({ error: "Not enough seats available." });
   await expectInventory(event.id, 3, 0);
 });
+
+it.each(["USER", "ADMIN"] as const)("books and persists seats for an authenticated %s", async (role) => {
+  const user = await seedUser(role);
+  const event = await seedEvent();
+  const response = await request(app).post(bookPath(event.id))
+    .set("Authorization", authenticated(user)).send({ tickets: 2 });
+
+  expect(response.status).toBe(201);
+  expect(response.body).toEqual({
+    id: expect.any(String), userId: user.id, eventId: event.id, ticketQuantity: 2,
+    status: "CONFIRMED", totalPrice: "51.00", bookedAt: expect.any(String),
+  });
+  const saved = await prisma.booking.findUnique({ where: { id: response.body.id } });
+  expect(saved).toMatchObject({ userId: user.id, eventId: event.id, ticketQuantity: 2, status: "CONFIRMED" });
+  expect(saved?.totalPrice.toFixed(2)).toBe("51.00");
+  expect(saved?.bookedAt.toISOString()).toBe(response.body.bookedAt);
+  await expectInventory(event.id, 1, 1);
+});
+
+it("books all remaining seats and retains cents at maximum storage limits", async () => {
+  const user = await seedUser();
+  const event = await seedEvent({ price: "9999999999.99", availableSeats: 2_147_483_647 });
+  const response = await request(app).post(bookPath(event.id))
+    .set("Authorization", authenticated(user)).send({ tickets: 2_147_483_647 });
+
+  expect(response.status).toBe(201);
+  expect(response.body.totalPrice).toBe("21474836469978525163.53");
+  const saved = await prisma.booking.findUnique({ where: { id: response.body.id } });
+  expect(saved?.totalPrice.toFixed(2)).toBe("21474836469978525163.53");
+  await expectInventory(event.id, 0, 1);
+});
+
+it("rolls back seat deduction when the booking insert fails", async () => {
+  const event = await seedEvent();
+  const response = await request(app).post(bookPath(event.id))
+    .set("Authorization", authenticated({ id: randomUUID(), role: "USER" })).send({ tickets: 1 });
+
+  expect(response.status).toBe(500);
+  expect(response.body).toEqual({ error: "Internal server error." });
+  await expectInventory(event.id, 3, 0);
+});
+
+async function seedHistory(eventId: string, userId: string) {
+  return prisma.booking.create({ data: {
+    eventId, userId, ticketQuantity: 1, totalPrice: "25.50", status: "CANCELLED",
+  } });
+}
+
+function putBody(event: {
+  eventCode: string; name: string; venue: string; category: string;
+  dateTime: Date; price: { toFixed(places: number): string }; availableSeats: number;
+}) {
+  return {
+    eventCode: event.eventCode, name: event.name, venue: event.venue, category: event.category,
+    dateTime: event.dateTime.toISOString(), price: event.price.toFixed(2), availableSeats: event.availableSeats,
+  };
+}
+
+it("returns 409 when an admin tries to delete an event with booking history", async () => {
+  const admin = await seedUser("ADMIN");
+  const event = await seedEvent();
+  await seedHistory(event.id, admin.id);
+
+  const response = await request(app).delete("/api/events/" + event.id)
+    .set("Authorization", authenticated(admin));
+
+  expect(response.status).toBe(409);
+  await expectInventory(event.id, 3, 1);
+});
+
+it("protects code, start, price and inventory from PUT after any booking", async () => {
+  const admin = await seedUser("ADMIN");
+  const event = await seedEvent({ eventCode: "BOOK-API-" + randomUUID().toUpperCase() });
+  const history = await seedHistory(event.id, admin.id);
+  const changes = [
+    { eventCode: "DIFFERENT-" + randomUUID() },
+    { dateTime: "2080-01-03T00:00:00Z" },
+    { price: "50.00" },
+    { availableSeats: 10 },
+  ];
+  for (const change of changes) {
+    const response = await request(app).put("/api/events/" + event.id)
+      .set("Authorization", authenticated(admin)).send({ ...putBody(event), ...change });
+    expect(response.status, JSON.stringify(change)).toBe(409);
+  }
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
+  expect(await prisma.booking.findUnique({ where: { id: history.id } })).toEqual(history);
+});
+
+it("allows descriptive edits to an already-started event without changing its booking history", async () => {
+  const admin = await seedUser("ADMIN");
+  const event = await seedEvent({ dateTime: now, eventCode: "BOOK-API-" + randomUUID().toUpperCase() });
+  const history = await seedHistory(event.id, admin.id);
+
+  const response = await request(app).put("/api/events/" + event.id)
+    .set("Authorization", authenticated(admin)).send({ ...putBody(event), name: "Corrected name", venue: "New hall", category: "Arts" });
+
+  expect(response.status).toBe(200);
+  expect(response.body).toMatchObject({
+    ...putBody(event), name: "Corrected name", venue: "New hall", category: "Arts",
+  });
+  await expectInventory(event.id, 3, 1);
+  expect(await prisma.booking.findUnique({ where: { id: history.id } })).toEqual(history);
+});
