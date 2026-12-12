@@ -156,3 +156,21 @@ it("require all editable fields when replacing an event", async () => {
   }
   expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
 });
+
+it("preserve event validation and reject system-managed update fields", async () => {
+  const event = await seedEvent();
+  const invalid = [
+    { id: randomUUID() }, { createdAt: now.toISOString() }, { updatedAt: now.toISOString() },
+    { price: "-0.01" }, { price: "1.001" }, { price: "10000000000" },
+    { availableSeats: -1 }, { availableSeats: 1.5 }, { dateTime: "invalid" },
+    { dateTime: now.toISOString() }, { dateTime: new Date(now.getTime() - 1).toISOString() },
+  ];
+
+  for (const fields of invalid) {
+    const response = await authorized("put", listPath + "/" + event.id)
+      .send({ ...updateBody(), ...fields });
+
+    expect(response.status, JSON.stringify(fields)).toBe(400);
+  }
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
+});
