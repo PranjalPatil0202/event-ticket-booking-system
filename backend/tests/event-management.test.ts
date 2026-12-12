@@ -77,3 +77,9 @@ it("require authentication for event updates", async () => {
 
   expect(response.status).toBe(401);
 });
+
+it("require ADMIN for event updates", async () => {
+  const response = await authorized("put", listPath + "/" + randomUUID(), "USER").send(updateBody());
+
+  expect(response.status).toBe(403);
+});
