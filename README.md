@@ -95,3 +95,9 @@ A successful request returns HTTP `201` with `id`, `userId`, `eventId`, `ticketQ
 Invalid credentials return `401`. Invalid IDs or request bodies return `400`. A missing event returns `404`. A started event or insufficient inventory returns `409`. An unexpected persistence failure returns a generic `500`.
 
 Once any booking exists, including a cancelled booking, event deletion returns `409`. Event PUT still requires all seven fields. Only name, venue, and category may change. Resend the normalized code, start instant, price, and current seat count unchanged. Descriptive corrections are allowed after the event starts. Booking, PUT, and DELETE lock the same event row to serialize their changes.
+
+### Concurrent booking and event changes
+
+Booking, event PUT, and event DELETE use a PostgreSQL Read Committed transaction and acquire `SELECT … FOR UPDATE` on the event row before reading its current state. Once a booking has the lock, it checks the start time and inventory again. Seat deduction and the confirmed booking with its exact price snapshot commit together. A failed insert rolls back the seat change.
+
+A price or inventory update that commits before booking supplies the values used by the booking. If booking commits first, event PUT preserves protected fields and DELETE returns `409`. If deletion commits first, the waiting booking returns `404`. Integration tests hold an event lock from an independent connection and inspect PostgreSQL's wait queue before releasing it. This also tests a booking that reaches the exact start boundary while it waits.

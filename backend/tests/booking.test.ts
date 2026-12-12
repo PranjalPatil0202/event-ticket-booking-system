@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import request from "supertest";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { setTimeout as delay } from "node:timers/promises";
+import request, { type Response, type Test } from "supertest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/config/prisma.js";
-import type { Prisma } from "../src/generated/prisma/client.js";
+import { PrismaClient, type Prisma } from "../src/generated/prisma/client.js";
 import type { Role } from "../src/generated/prisma/enums.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 
@@ -222,4 +223,207 @@ it("allows descriptive edits to an already-started event without changing its bo
   });
   await expectInventory(event.id, 3, 1);
   expect(await prisma.booking.findUnique({ where: { id: history.id } })).toEqual(history);
+});
+
+describe("booking concurrency", () => {
+  const lockClient = new PrismaClient();
+
+  beforeAll(async () => {
+    const [database] = await lockClient.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+    if (database?.name !== "event_ticket_booking_test") {
+      throw new Error("The lock connection must use the dedicated test database");
+    }
+  });
+  afterAll(() => lockClient.$disconnect());
+
+  async function observeWaiters(transaction: Prisma.TransactionClient, holder: number, expected: number) {
+    const deadline = performance.now() + 3000;
+    do {
+      // Include indirect waiters queued behind another request for the same lock.
+      const [waiters] = await transaction.$queryRaw<{ count: number }[]>`
+        WITH RECURSIVE waiting(pid) AS (
+          SELECT ${holder}::integer
+          UNION
+          SELECT locks.pid
+          FROM (SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND pid IS NOT NULL) locks
+          JOIN waiting ON waiting.pid = ANY(pg_blocking_pids(locks.pid))
+        )
+        SELECT (count(*) - 1)::integer AS count FROM waiting
+      `;
+      if (waiters.count >= expected) return;
+      await delay(10);
+    } while (performance.now() < deadline);
+
+    throw new Error("Did not observe " + expected + " requests waiting on the event lock");
+  }
+
+  async function queueOnEvent(eventId: string, requests: Test[], beforeRelease?: () => void) {
+    const pending: Promise<Response>[] = [];
+    try {
+      await lockClient.$transaction(async (transaction) => {
+        const [row] = await transaction.$queryRaw<{ pid: number }[]>`
+          SELECT pg_backend_pid() AS pid FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE
+        `;
+        if (!row) throw new Error("Event fixture is missing");
+
+        for (const operation of requests) {
+          const response = operation.then((result) => result);
+          pending.push(response);
+          void response.catch(() => {});
+          await observeWaiters(transaction, row.pid, pending.length);
+        }
+        beforeRelease?.();
+      }, { timeout: 12_000 });
+      return await Promise.all(pending);
+    } finally {
+      // The lock transaction has ended. Drain requests before fixture cleanup.
+      await Promise.allSettled(pending);
+    }
+  }
+
+  function purchase(eventId: string, user: { id: string; role: Role }, tickets: number) {
+    return request(app).post(bookPath(eventId))
+      .set("Authorization", authenticated(user)).send({ tickets });
+  }
+
+  async function expectCommittedPurchases(
+    eventId: string,
+    initialSeats: number,
+    responses: Response[],
+    expectedSuccesses: number,
+  ) {
+    const accepted = responses.filter(({ status }) => status === 201);
+    const saved = await prisma.booking.findMany({ where: { eventId } });
+
+    expect(accepted).toHaveLength(expectedSuccesses);
+    expect(saved.map((booking) => ({
+      id: booking.id, userId: booking.userId, tickets: booking.ticketQuantity,
+      total: booking.totalPrice.toFixed(2), status: booking.status,
+    }))).toEqual(expect.arrayContaining(accepted.map(({ body }) => ({
+      id: body.id, userId: body.userId, tickets: body.ticketQuantity,
+      total: body.totalPrice, status: "CONFIRMED",
+    }))));
+    await expectInventory(
+      eventId,
+      initialSeats - saved.reduce((sum, booking) => sum + booking.ticketQuantity, 0),
+      expectedSuccesses,
+    );
+  }
+
+  it.each([
+    { label: "last seat", capacity: 1, tickets: [1, 1], statuses: [201, 409] },
+    { label: "excess demand", capacity: 5, tickets: [2, 2, 2], statuses: [201, 201, 409] },
+    { label: "within capacity", capacity: 6, tickets: [1, 2, 3], statuses: [201, 201, 201] },
+  ])("keeps inventory and bookings consistent under $label", async ({ capacity, tickets, statuses }) => {
+    const event = await seedEvent({ availableSeats: capacity });
+    const buyers = await Promise.all(tickets.map(() => seedUser()));
+
+    const responses = await queueOnEvent(event.id, buyers.map((buyer, index) => purchase(event.id, buyer, tickets[index])));
+    expect(responses.map(({ status }) => status).sort()).toEqual(statuses);
+    for (const [index, response] of responses.entries()) {
+      if (response.status === 201) {
+        expect(response.body).toMatchObject({
+          userId: buyers[index].id, ticketQuantity: tickets[index],
+          totalPrice: event.price.times(tickets[index]).toFixed(2),
+        });
+      } else {
+        expect(response.body).toEqual({ error: "Not enough seats available." });
+      }
+    }
+    await expectCommittedPurchases(event.id, capacity, responses, statuses.filter((status) => status === 201).length);
+  });
+
+  it("rejects a queued booking when the event reaches its exact start before lock release", async () => {
+    const dateTime = new Date(now.getTime() + 1);
+    const event = await seedEvent({ dateTime });
+    const buyer = await seedUser();
+
+    const [response] = await queueOnEvent(event.id, [purchase(event.id, buyer, 1)], () => {
+      vi.setSystemTime(dateTime);
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Event has already started." });
+    await expectInventory(event.id, 3, 0);
+  });
+
+  it("restores inventory after an insert failure so the next waiter can take the seat", async () => {
+    const event = await seedEvent({ availableSeats: 1 });
+    const buyer = await seedUser();
+    const missingBuyer = { id: randomUUID(), role: "USER" } as const;
+    const [failed, accepted] = await queueOnEvent(event.id, [
+      purchase(event.id, missingBuyer, 1), purchase(event.id, buyer, 1),
+    ]);
+
+    expect(failed.status).toBe(500);
+    expect(failed.body).toEqual({ error: "Internal server error." });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.userId).toBe(buyer.id);
+    await expectCommittedPurchases(event.id, 1, [failed, accepted], 1);
+  });
+
+  it.each(["price", "inventory", "deletion"] as const)(
+    "serializes a booking racing an admin %s change",
+    async (change) => {
+      const event = await seedEvent({ eventCode: "BOOK-API-" + randomUUID().toUpperCase() });
+      const [buyer, admin] = await Promise.all([seedUser(), seedUser("ADMIN")]);
+      const path = "/api/events/" + event.id;
+      const mutation = change === "deletion"
+        ? request(app).delete(path).set("Authorization", authenticated(admin))
+        : request(app).put(path).set("Authorization", authenticated(admin)).send({
+            ...putBody(event),
+            ...(change === "price" ? { price: "10.25" } : { availableSeats: 5 }),
+          });
+
+      const [booking, modified] = await queueOnEvent(event.id, [purchase(event.id, buyer, 2), mutation]);
+
+      if (change === "deletion" && modified.status === 204) {
+        expect(booking.status).toBe(404);
+        expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+        expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
+        return;
+      }
+
+      expect(booking.status).toBe(201);
+      // Either serial order is valid. An admin write that wins must be visible
+      // to booking; an admin write that loses must preserve the booked event.
+      expect(change === "deletion" ? [409] : [200, 409]).toContain(modified.status);
+      const price = change === "price" && modified.status === 200 ? "10.25" : "25.50";
+      const capacity = change === "inventory" && modified.status === 200 ? 5 : 3;
+      expect(booking.body.totalPrice).toBe(price === "10.25" ? "20.50" : "51.00");
+      const savedEvent = await prisma.event.findUnique({ where: { id: event.id } });
+      expect(savedEvent?.price.toFixed(2)).toBe(price);
+      await expectCommittedPurchases(event.id, capacity, [booking], 1);
+    },
+  );
+
+  it("cannot create a booking after a queued admin delete gets the event lock first", async () => {
+    const event = await seedEvent();
+    const [buyer, admin] = await Promise.all([seedUser(), seedUser("ADMIN")]);
+    const remove = request(app).delete("/api/events/" + event.id)
+      .set("Authorization", authenticated(admin));
+
+    const [removed, booking] = await queueOnEvent(event.id, [remove, purchase(event.id, buyer, 1)]);
+
+    expect(removed.status).toBe(204);
+    expect(booking.status).toBe(404);
+    expect(booking.body).toEqual({ error: "Event not found." });
+    expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
+  });
+
+  it("uses the committed admin price and inventory when booking gets the lock second", async () => {
+    const event = await seedEvent({ eventCode: "BOOK-API-" + randomUUID().toUpperCase(), availableSeats: 1 });
+    const [buyer, admin] = await Promise.all([seedUser(), seedUser("ADMIN")]);
+    const update = request(app).put("/api/events/" + event.id)
+      .set("Authorization", authenticated(admin))
+      .send({ ...putBody(event), price: "10.25", availableSeats: 5 });
+
+    const [modified, booking] = await queueOnEvent(event.id, [update, purchase(event.id, buyer, 2)]);
+
+    expect(modified.status).toBe(200);
+    expect(booking.status).toBe(201);
+    expect(booking.body.totalPrice).toBe("20.50");
+    await expectCommittedPurchases(event.id, 5, [booking], 1);
+  });
 });
