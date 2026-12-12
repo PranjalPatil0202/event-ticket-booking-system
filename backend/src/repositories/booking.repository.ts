@@ -1,4 +1,9 @@
+import { prisma } from "../config/prisma.js";
 import type { Prisma } from "../generated/prisma/client.js";
+
+const bookingFields = {
+  id: true, ticketQuantity: true, totalPrice: true, status: true, bookedAt: true,
+} satisfies Prisma.BookingSelect;
 
 export function createBookingRecord(
   transaction: Prisma.TransactionClient,
@@ -7,12 +12,24 @@ export function createBookingRecord(
   return transaction.booking.create({
     data,
     select: {
-      id: true, userId: true, eventId: true, ticketQuantity: true,
-      totalPrice: true, status: true, bookedAt: true,
+      ...bookingFields, userId: true, eventId: true,
     },
   });
 }
 
 export async function hasBookingHistory(transaction: Prisma.TransactionClient, eventId: string) {
   return Boolean(await transaction.booking.findFirst({ where: { eventId }, select: { id: true } }));
+}
+
+export function findBookingsByUserId(userId: string) {
+  return prisma.booking.findMany({
+    where: { userId },
+    orderBy: [{ bookedAt: "desc" }, { id: "asc" }],
+    select: {
+      ...bookingFields,
+      event: {
+        select: { id: true, eventCode: true, name: true, venue: true, category: true, dateTime: true, price: true },
+      },
+    },
+  });
 }

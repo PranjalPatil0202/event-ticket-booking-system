@@ -1,7 +1,7 @@
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { createBookingRecord } from "../repositories/booking.repository.js";
+import { createBookingRecord, findBookingsByUserId } from "../repositories/booking.repository.js";
 import { deductEventSeats, withLockedEvent } from "../repositories/event.repository.js";
 
 const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
@@ -24,4 +24,8 @@ function assertBookable(event: { dateTime: Date; availableSeats: number }, ticke
   if (tickets > event.availableSeats) {
     throw new EventConflictError("Not enough seats available.");
   }
+}
+
+export function listUserBookings(userId: string) {
+  return findBookingsByUserId(userId);
 }

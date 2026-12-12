@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { serializeEvent } from "../serializers/event.serializer.js";
 import { createEvent, deleteEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
 import { eventWriteSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
@@ -12,10 +13,6 @@ export const create: RequestHandler = async (req, res) => {
   const event = await createEvent(input.data);
   res.status(201).json(serializeEvent(event));
 };
-
-function serializeEvent<T extends { price: { toFixed(places: number): string } }>(event: T) {
-  return { ...event, price: event.price.toFixed(2) };
-}
 
 export const list: RequestHandler = async (req, res) => {
   if (!eventListingSchema.safeParse(req.query).success) {

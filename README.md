@@ -84,7 +84,7 @@ Bookings use UUID IDs and reference an existing user and event. Both foreign key
 
 Ticket quantity is a positive PostgreSQL integer. Total price is a nonnegative `DECIMAL(22,2)`, including zero for free events. The existing event price maximum of 9,999,999,999.99 multiplied by the maximum PostgreSQL integer ticket quantity of 2,147,483,647 is 21,474,836,469,978,525,163.53. The column can store that total exactly. When booking logic is added, calculate totals with decimal arithmetic configured for at least 22 significant digits. This storage calculation adds no per-booking business cap beyond the column types.
 
-This migration adds the booking model and constraints. Cancellation, booking history APIs, and add-seats are deferred.
+This migration adds the booking model and constraints. Cancellation and add-seats are deferred.
 
 ## Booking tickets
 
@@ -101,3 +101,9 @@ Once any booking exists, including a cancelled booking, event deletion returns `
 Booking, event PUT, and event DELETE use a PostgreSQL Read Committed transaction and acquire `SELECT … FOR UPDATE` on the event row before reading its current state. Once a booking has the lock, it checks the start time and inventory again. Seat deduction and the confirmed booking with its exact price snapshot commit together. A failed insert rolls back the seat change.
 
 A price or inventory update that commits before booking supplies the values used by the booking. If booking commits first, event PUT preserves protected fields and DELETE returns `409`. If deletion commits first, the waiting booking returns `404`. Integration tests hold an event lock from an independent connection and inspect PostgreSQL's wait queue before releasing it. This also tests a booking that reaches the exact start boundary while it waits.
+
+## My Bookings
+
+`GET /api/bookings/me` requires a valid Bearer JWT and supports both USER and ADMIN accounts. It returns only the account's own bookings, including CONFIRMED and CANCELLED bookings for both past and upcoming events. Results sort by `bookedAt` descending, then booking ID ascending. No bookings returns `200` with `[]`. Query parameters are rejected with `400`, and missing or invalid credentials return `401`.
+
+Each row includes `id`, `ticketQuantity`, `totalPrice`, `bookedAt`, `status`, and an `event` object with `id`, `eventCode`, `name`, `venue`, `category`, `dateTime`, and `price`. Dates are UTC strings. Prices are fixed-scale decimal strings. `totalPrice` is the stored booking snapshot. `event.price` describes the current event record.
