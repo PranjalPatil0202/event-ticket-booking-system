@@ -174,3 +174,9 @@ it("preserve event validation and reject system-managed update fields", async ()
   }
   expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
 });
+
+it("require authentication for event deletion", async () => {
+  const response = await request(app).delete(listPath + "/" + randomUUID());
+
+  expect(response.status).toBe(401);
+});
