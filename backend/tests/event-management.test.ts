@@ -204,3 +204,10 @@ it("delete an existing event as ADMIN and return an empty 204", async () => {
   expect(search.status).toBe(200);
   expect(search.body).toEqual([]);
 });
+
+it("reject invalid event IDs on deletion", async () => {
+  const response = await authorized("delete", listPath + "/not-a-uuid");
+
+  expect(response.status).toBe(400);
+  expect(response.body).toEqual({ error: "Invalid event ID." });
+});
