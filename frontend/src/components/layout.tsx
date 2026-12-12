@@ -1,13 +1,16 @@
 import { Compass, Ticket, TicketCheck } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ServiceStatus } from "./service-status";
-import { buttonClass } from "./ui";
+import { Button, buttonClass } from "./ui";
+import { useSession } from "../auth/session";
 
 function Brand() {
   return <Link className="brand" to="/dashboard"><span aria-hidden="true"><Ticket size={20} /></span>Encore</Link>;
 }
 
 export function Layout() {
+  const { session, signOut } = useSession();
+  const navigate = useNavigate();
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -19,8 +22,12 @@ export function Layout() {
             <NavLink to="/bookings"><TicketCheck size={17} aria-hidden="true" />My bookings</NavLink>
           </nav>
           <div className="account-nav">
-            <Link className={buttonClass("quiet")} to="/login">Sign in</Link>
-            <Link className={buttonClass()} to="/register">Create account</Link>
+            {session ? <Button variant="secondary" onClick={() => { signOut(); navigate("/login", { replace: true }); }}>
+              Sign out
+            </Button> : <>
+              <Link className={buttonClass("quiet")} to="/login">Sign in</Link>
+              <Link className={buttonClass()} to="/register">Create account</Link>
+            </>}
           </div>
         </div>
       </header>

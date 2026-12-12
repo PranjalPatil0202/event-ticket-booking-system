@@ -1,6 +1,6 @@
 # Frontend
 
-Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Account submissions and protected data operations are reserved for the authentication and feature phases. No demo event or account records are supplied.
+Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Registration and sign-in use the real Express API. Booking, event discovery, and admin data operations are reserved for later phases. No demo event or account records are supplied.
 
 ## Start locally
 
@@ -28,3 +28,9 @@ npm.cmd run preview
 ```
 
 `src/api` contains the fetch client and backend DTOs. `src/components` contains the shell and reusable UI components. `src/pages` contains the route screens. Theme tokens and shared styles live in `src/styles.css`.
+
+## Authentication
+
+Public registration creates a USER account and then opens sign-in. Sign-in routes USER accounts to the event dashboard and ADMIN accounts to the admin dashboard. Session and role guards run before protected pages render. Express remains responsible for JWT signature verification and access to protected data.
+
+The JWT stays in React memory for this tab. Refreshing or closing the page discards it. Logout drops the local token, and the app ends the session when the JWT expires. There is no token refresh or server-side revocation, so a copied token remains valid until its server expiry. The expiry and role checks in the interface do not verify the signature. Memory-only storage avoids persistence in Web Storage, but scripts executing on the page can still act on the session. Serve production traffic over HTTPS and keep passwords and tokens out of logs.

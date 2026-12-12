@@ -72,6 +72,12 @@ a { text-decoration: none; }
 .account-card { max-width: 29rem; margin: clamp(1rem, 4vw, 2rem) auto; padding: clamp(1.25rem, 5vw, 2.45rem); }
 .account-card h1 { margin-block: .85rem .55rem; }
 .account-form { margin-block: 1.5rem; }
+.account-notice { margin-top: 1rem; border-radius: .65rem; padding: .7rem .85rem; background: var(--color-accent-soft); color: var(--color-accent-hover); font-size: .875rem; }
+.account-form > .feedback { margin-bottom: 1rem; }
+.field input[aria-invalid="true"] { border-color: #9f2934; }
+.field-hint, .field-error { font-size: .82rem; }
+.field-hint { margin-top: -.35rem; color: var(--color-muted); }
+.field-error { color: #9f2934; }
 .field { display: grid; gap: .4rem; }
 .field label { font-size: .875rem; font-weight: 650; }
 .field input { min-width: 0; border-radius: .65rem; border: 1px solid var(--color-line); padding: .62rem .7rem; background: var(--color-canvas); }

@@ -11,13 +11,16 @@ export function Button({ variant, className = "", type = "button", ...props }: C
   return <button type={type} className={`${buttonClass(variant)} ${className}`} {...props} />;
 }
 
-export function Input({ label, ...props }: ComponentProps<"input"> & { label: string }) {
+export function Input({ label, error, ...props }: ComponentProps<"input"> & { label: string; error?: string }) {
   const id = useId();
   const inputId = props.id ?? id;
+  const descriptions = [props["aria-describedby"], error && `${inputId}-error`].filter(Boolean).join(" ");
   return (
     <div className="field">
       <label htmlFor={inputId}>{label}</label>
-      <input {...props} id={inputId} />
+      <input {...props} id={inputId} aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={descriptions || undefined} />
+      {error && <p className="field-error" id={`${inputId}-error`}>{error}</p>}
     </div>
   );
 }

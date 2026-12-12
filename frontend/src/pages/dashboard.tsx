@@ -1,6 +1,5 @@
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { Button, Dialog, EmptyState, buttonClass } from "../components/ui";
 
 export function Dashboard() {
@@ -22,16 +21,13 @@ export function Dashboard() {
         <h2 id="upcoming-title" className="section-title">Upcoming events</h2>
         <EmptyState
           icon={<CalendarDays size={29} />}
-          title="Sign in to browse events"
-          description="Use an account to discover upcoming events and keep your tickets in one place."
-        >
-          <Link className={buttonClass("secondary")} to="/login">Sign in to continue <ArrowRight size={16} aria-hidden="true" /></Link>
-        </EmptyState>
+          title="Event listings"
+          description="Upcoming event listings will appear here when event discovery is connected."
+        />
       </section>
       {guideOpen && (
         <Dialog title="How Encore works" onClose={() => setGuideOpen(false)}>
           <ol className="guide-list">
-            <li>Sign in or create an account.</li>
             <li>Browse upcoming events and choose how many tickets you need.</li>
             <li>Find your tickets and cancellations in My bookings.</li>
           </ol>
