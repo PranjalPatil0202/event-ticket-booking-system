@@ -15,22 +15,26 @@ const publicEventSelect = {
   updatedAt: true,
 } satisfies Prisma.EventSelect;
 
-type NewEventRecord = Pick<
+type EventWriteData = Pick<
   Prisma.EventCreateInput,
   "eventCode" | "name" | "venue" | "category" | "dateTime" | "price" | "availableSeats"
 >;
 
-export async function createEventRecord(data: NewEventRecord) {
+function isEventCodeConflict(error: unknown) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") return false;
+
+  const target = error.meta?.target;
+  return Array.isArray(target) && target.includes("eventCode");
+}
+
+export async function createEventRecord(data: EventWriteData) {
   try {
     return await prisma.event.create({
       data,
       select: publicEventSelect,
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      const target = error.meta?.target;
-      if (Array.isArray(target) && target.includes("eventCode")) return null;
-    }
+    if (isEventCodeConflict(error)) return null;
     throw error;
   }
 }
@@ -54,16 +58,13 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
   });
 }
 
-export async function updateEventRecord(id: string, data: NewEventRecord) {
+export async function updateEventRecord(id: string, data: EventWriteData) {
   try {
     const event = await prisma.event.update({ where: { id }, data, select: publicEventSelect });
     return { kind: "updated", event } as const;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return { kind: "missing" } as const;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      const target = error.meta?.target;
-      if (Array.isArray(target) && target.includes("eventCode")) return { kind: "conflict" } as const;
-    }
+    if (isEventCodeConflict(error)) return { kind: "conflict" } as const;
     throw error;
   }
 }

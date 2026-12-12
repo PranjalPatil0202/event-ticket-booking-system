@@ -2,9 +2,9 @@ import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.erro
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { createEventRecord, deleteEventRecord, findUpcomingEvents, updateEventRecord } from "../repositories/event.repository.js";
-import type { EventCreationInput, EventSearchInput } from "../validators/event.validator.js";
+import type { EventWriteInput, EventSearchInput } from "../validators/event.validator.js";
 
-export async function createEvent(details: EventCreationInput) {
+export async function createEvent(details: EventWriteInput) {
   requireFutureStart(details.dateTime);
 
   const event = await createEventRecord(details);
@@ -21,7 +21,7 @@ function requireFutureStart(dateTime: Date) {
   if (dateTime.getTime() <= Date.now()) throw new InvalidEventDateError();
 }
 
-export async function updateEvent(id: string, details: EventCreationInput) {
+export async function updateEvent(id: string, details: EventWriteInput) {
   requireFutureStart(details.dateTime);
   const result = await updateEventRecord(id, details);
   if (result.kind === "missing") throw new EventNotFoundError();

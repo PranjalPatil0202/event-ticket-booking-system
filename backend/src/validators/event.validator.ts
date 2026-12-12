@@ -8,7 +8,7 @@ const eventPrice = z.string().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/, {
   error: "Price must be a nonnegative decimal string with at most ten integer and two fractional digits.",
 });
 
-export const eventCreationSchema = z.strictObject({
+export const eventWriteSchema = z.strictObject({
   eventCode: requiredText.transform((code) => code.toUpperCase()),
   name: requiredText,
   venue: requiredText,
@@ -18,7 +18,7 @@ export const eventCreationSchema = z.strictObject({
   availableSeats: z.int32().nonnegative(),
 });
 
-export type EventCreationInput = z.infer<typeof eventCreationSchema>;
+export type EventWriteInput = z.infer<typeof eventWriteSchema>;
 
 export const eventListingSchema = z.strictObject({});
 
