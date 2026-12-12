@@ -143,3 +143,16 @@ it("allow an update to retain the same normalized event code", async () => {
   expect(response.status).toBe(200);
   expect(response.body.eventCode).toBe(event.eventCode);
 });
+
+it("require all editable fields when replacing an event", async () => {
+  const event = await seedEvent();
+  const body = updateBody();
+
+  for (const key of Object.keys(body) as (keyof typeof body)[]) {
+    const { [key]: _omitted, ...incomplete } = body;
+    const response = await authorized("put", listPath + "/" + event.id).send(incomplete);
+
+    expect(response.status, key).toBe(400);
+  }
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toEqual(event);
+});
