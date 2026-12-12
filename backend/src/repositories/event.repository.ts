@@ -73,3 +73,7 @@ export async function deleteEventRecord(id: string) {
   const { count } = await prisma.event.deleteMany({ where: { id } });
   return count === 1;
 }
+
+export function findEventRecord(id: string) {
+  return prisma.event.findUnique({ where: { id }, select: publicEventSelect });
+}

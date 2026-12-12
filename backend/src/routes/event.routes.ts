@@ -1,4 +1,6 @@
 import express, { Router, type ErrorRequestHandler } from "express";
+import { book } from "../controllers/booking.controller.js";
+import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { create, list, remove, search, update } from "../controllers/event.controller.js";
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
@@ -13,8 +15,14 @@ eventRouter.get("/", authenticate, list);
 eventRouter.get("/search", authenticate, search);
 eventRouter.put("/:id", authenticate, requireRole("ADMIN"), express.json(), update);
 eventRouter.delete("/:id", authenticate, requireRole("ADMIN"), remove);
+eventRouter.post("/:id/book", authenticate, express.json(), book);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof EventConflictError) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+
   if (error instanceof EventNotFoundError) {
     res.status(404).json({ error: error.message });
     return;
