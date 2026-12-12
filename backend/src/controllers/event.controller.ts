@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { createEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
-import { eventCreationSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
+import { eventCreationSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
 export const create: RequestHandler = async (req, res) => {
   const input = eventCreationSchema.safeParse(req.body);
@@ -48,12 +48,18 @@ export const search: RequestHandler = async (req, res) => {
 };
 
 export const update: RequestHandler = async (req, res) => {
+  const id = eventIdSchema.safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "Invalid event ID." });
+    return;
+  }
+
   const input = eventCreationSchema.safeParse(req.body);
   if (!input.success) {
     res.status(400).json({ error: input.error.issues[0]?.message ?? "Invalid event input." });
     return;
   }
 
-  const event = await updateEvent(String(req.params.id), input.data);
+  const event = await updateEvent(id.data, input.data);
   res.json(serializeEvent(event));
 };

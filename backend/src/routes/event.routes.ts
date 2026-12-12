@@ -13,6 +13,11 @@ eventRouter.get("/search", authenticate, search);
 eventRouter.put("/:id", authenticate, requireRole("ADMIN"), express.json(), update);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof URIError) {
+    res.status(400).json({ error: "Invalid event ID." });
+    return;
+  }
+
   if (error instanceof DuplicateEventCodeError) {
     res.status(409).json({ error: error.message });
     return;

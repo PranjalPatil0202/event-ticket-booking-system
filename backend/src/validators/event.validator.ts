@@ -37,3 +37,5 @@ export const eventSearchSchema = z.strictObject({
     !(minPrice instanceof Prisma.Decimal && maxPrice instanceof Prisma.Decimal) || minPrice.lte(maxPrice));
 
 export type EventSearchInput = z.infer<typeof eventSearchSchema>;
+
+export const eventIdSchema = z.uuid();
