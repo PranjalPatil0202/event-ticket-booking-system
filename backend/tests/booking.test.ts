@@ -412,6 +412,50 @@ describe("booking concurrency", () => {
     expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
   });
 
+  it("restores seats once under concurrent cancellation requests", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent({ availableSeats: 1 });
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const responses = await queueOnEvent(event.id, [cancel(booking.id, owner), cancel(booking.id, owner)]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } }))
+      .toEqual({ ...booking, status: "CANCELLED" });
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("uses restored inventory when a booking follows a concurrent cancellation", async () => {
+    const [owner, buyer] = await Promise.all([seedUser(), seedUser()]);
+    const event = await seedEvent({ availableSeats: 0 });
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const [cancelled, purchased] = await queueOnEvent(event.id, [cancel(booking.id, owner), purchase(event.id, buyer, 1)]);
+
+    expect([cancelled.status, purchased.status]).toEqual([200, 201]);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } }))
+      .toEqual({ ...booking, status: "CANCELLED" });
+    expect(await prisma.booking.findUnique({ where: { id: purchased.body.id } }))
+      .toMatchObject({ userId: buyer.id, ticketQuantity: 1, status: "CONFIRMED" });
+    await expectInventory(event.id, 1, 2);
+  });
+
+  it("rechecks the exact event start after a cancellation waits for the lock", async () => {
+    const dateTime = new Date(now.getTime() + 1);
+    const event = await seedEvent({ dateTime });
+    const owner = await seedUser();
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const [response] = await queueOnEvent(event.id, [cancel(booking.id, owner)], () => {
+      vi.setSystemTime(dateTime);
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Event has already started." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 3, 1);
+  });
+
   it("uses the committed admin price and inventory when booking gets the lock second", async () => {
     const event = await seedEvent({ eventCode: "BOOK-API-" + randomUUID().toUpperCase(), availableSeats: 1 });
     const [buyer, admin] = await Promise.all([seedUser(), seedUser("ADMIN")]);
@@ -606,5 +650,41 @@ describe("booking cancellation", () => {
       expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
       await expectInventory(event.id, 3, 1);
     }
+  });
+});
+
+describe("atomic booking cancellation", () => {
+  it.each(["USER", "ADMIN"] as const)("cancels a %s booking and restores the original quantity once", async (role) => {
+    const owner = await seedUser(role);
+    const event = await seedEvent({ availableSeats: 1 });
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const response = await cancel(booking.id, owner).send({});
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id: booking.id, userId: owner.id, eventId: event.id, ticketQuantity: 2,
+      totalPrice: "41.25", bookedAt: booking.bookedAt.toISOString(), status: "CANCELLED",
+    });
+    const repeated = await cancel(booking.id, owner);
+    expect(repeated.status).toBe(409);
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } }))
+      .toEqual({ ...booking, status: "CANCELLED" });
+    await expectInventory(event.id, 3, 1);
+  });
+
+  it("rolls back the status change when restoring seats would overflow", async () => {
+    const owner = await seedUser();
+    const event = await seedEvent({ availableSeats: 2_147_483_646 });
+    const booking = await confirmedBooking(owner.id, event.id);
+
+    const response = await cancel(booking.id, owner);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Restoring seats would exceed the inventory limit." });
+    expect(await prisma.booking.findUnique({ where: { id: booking.id } })).toEqual(booking);
+    await expectInventory(event.id, 2_147_483_646, 1);
+
+    await prisma.event.update({ where: { id: event.id }, data: { availableSeats: 2_147_483_645 } });
+    expect((await cancel(booking.id, owner)).status).toBe(200);
+    await expectInventory(event.id, 2_147_483_647, 1);
   });
 });
