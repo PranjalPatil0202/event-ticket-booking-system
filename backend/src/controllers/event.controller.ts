@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { createEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
+import { createEvent, deleteEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
 import { eventCreationSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
 export const create: RequestHandler = async (req, res) => {
@@ -62,4 +62,9 @@ export const update: RequestHandler = async (req, res) => {
 
   const event = await updateEvent(id.data, input.data);
   res.json(serializeEvent(event));
+};
+
+export const remove: RequestHandler = async (req, res) => {
+  await deleteEvent(String(req.params.id));
+  res.status(204).end();
 };

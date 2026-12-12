@@ -1,5 +1,5 @@
 import express, { Router, type ErrorRequestHandler } from "express";
-import { create, list, search, update } from "../controllers/event.controller.js";
+import { create, list, remove, search, update } from "../controllers/event.controller.js";
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
@@ -12,7 +12,7 @@ eventRouter.post("/", authenticate, requireRole("ADMIN"), express.json(), create
 eventRouter.get("/", authenticate, list);
 eventRouter.get("/search", authenticate, search);
 eventRouter.put("/:id", authenticate, requireRole("ADMIN"), express.json(), update);
-eventRouter.delete("/:id", authenticate, requireRole("ADMIN"), (_req, res) => { res.sendStatus(501); });
+eventRouter.delete("/:id", authenticate, requireRole("ADMIN"), remove);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof EventNotFoundError) {

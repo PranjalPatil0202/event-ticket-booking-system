@@ -67,3 +67,8 @@ export async function updateEventRecord(id: string, data: NewEventRecord) {
     throw error;
   }
 }
+
+export async function deleteEventRecord(id: string) {
+  const { count } = await prisma.event.deleteMany({ where: { id } });
+  return count === 1;
+}

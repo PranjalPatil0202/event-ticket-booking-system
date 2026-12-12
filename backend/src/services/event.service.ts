@@ -1,7 +1,7 @@
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
-import { createEventRecord, findUpcomingEvents, updateEventRecord } from "../repositories/event.repository.js";
+import { createEventRecord, deleteEventRecord, findUpcomingEvents, updateEventRecord } from "../repositories/event.repository.js";
 import type { EventCreationInput, EventSearchInput } from "../validators/event.validator.js";
 
 export async function createEvent(details: EventCreationInput) {
@@ -28,4 +28,8 @@ export async function updateEvent(id: string, details: EventCreationInput) {
   if (result.kind === "conflict") throw new DuplicateEventCodeError();
 
   return result.event;
+}
+
+export async function deleteEvent(id: string) {
+  await deleteEventRecord(id);
 }
