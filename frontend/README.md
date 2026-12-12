@@ -1,6 +1,6 @@
 # Frontend
 
-Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Registration and sign-in use the real Express API. Booking, event discovery, and admin data operations are reserved for later phases. No demo event or account records are supplied.
+Encore is the React interface for the Event Ticket Booking System. Its foundation includes the event dashboard, My bookings, a separate admin dashboard, and sign-in and registration screens. Registration and sign-in use the real Express API. The event dashboard uses the live search and booking APIs. Booking history and admin data operations are reserved for later phases. No demo event or account records are supplied.
 
 ## Start locally
 
@@ -34,3 +34,9 @@ npm.cmd run preview
 Public registration creates a USER account and then opens sign-in. Sign-in routes USER accounts to the event dashboard and ADMIN accounts to the admin dashboard. Session and role guards run before protected pages render. Express remains responsible for JWT signature verification and access to protected data.
 
 The JWT stays in React memory for this tab. Refreshing or closing the page discards it. Logout drops the local token, and the app ends the session when the JWT expires. There is no token refresh or server-side revocation, so a copied token remains valid until its server expiry. The expiry and role checks in the interface do not verify the signature. Memory-only storage avoids persistence in Web Storage, but scripts executing on the page can still act on the session. Serve production traffic over HTTPS and keep passwords and tokens out of logs.
+
+## Event discovery and booking
+
+The dashboard lists real upcoming events and combines the submitted name, venue, category, date and price filters through the search API. Date bounds cover full UTC days. Event times display in the browser's local timezone. Prices use the API's decimal strings without assuming a currency.
+
+The booking dialog estimates the total using integer hundredths. Confirmation uses the server's stored total. The dashboard reloads availability after a successful booking or a server-side inventory conflict, and a rejected JWT returns the user to sign-in.

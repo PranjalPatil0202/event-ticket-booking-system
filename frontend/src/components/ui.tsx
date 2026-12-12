@@ -53,7 +53,7 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
   return <p className="feedback feedback--error" role="alert"><AlertCircle size={16} aria-hidden="true" />{children}</p>;
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, canClose = true, children }: { title: string; onClose: () => void; canClose?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -62,11 +62,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }, []);
 
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} className="dialog">
+    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={(event) => { if (!canClose) event.preventDefault(); }} className="dialog">
       <header className="flex items-center justify-between gap-4">
         <h2 id={titleId}>{title}</h2>
         <form method="dialog">
-          <Button variant="quiet" aria-label="Close dialog" type="submit"><X size={18} aria-hidden="true" /></Button>
+          <Button variant="quiet" aria-label="Close dialog" type="submit" disabled={!canClose}><X size={18} aria-hidden="true" /></Button>
         </form>
       </header>
       {children}

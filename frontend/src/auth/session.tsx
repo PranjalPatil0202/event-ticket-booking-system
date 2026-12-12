@@ -1,12 +1,15 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { ApiError } from "../api/client";
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { ApiError, request, type RequestOptions } from "../api/client";
 import type { LoginResponse, Role } from "../api/contracts";
 
 interface Session extends LoginResponse {
   expiresAt: number;
 }
 
+type AuthenticatedRequest = <T>(path: `/${string}`, options?: Omit<RequestOptions, "token">) => Promise<T>;
+
 interface SessionContextValue {
+  authenticatedRequest: AuthenticatedRequest;
   session: Session | null;
   expired: boolean;
   start: (response: LoginResponse) => void;
@@ -59,6 +62,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [session]);
 
+  const authenticatedRequest: AuthenticatedRequest = useCallback(async <T,>(path: `/${string}`, options?: Omit<RequestOptions, "token">) => {
+    const expire = () => {
+      setState((state) => state.session === session ? { session: null, expired: true } : state);
+    };
+    if (!session || session.expiresAt <= Date.now()) {
+      expire();
+      throw new ApiError("Your session expired. Sign in again.", 401);
+    }
+    try {
+      return await request<T>(path, { ...options, token: session.token });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401 && !options?.signal?.aborted) expire();
+      throw error;
+    }
+  }, [session]);
+
   function start(response: LoginResponse) {
     setState({ session: { ...response, expiresAt: expiry(response) }, expired: false });
   }
@@ -67,7 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState({ session: null, expired: false });
   }
 
-  return <SessionContext.Provider value={{ session, expired, start, signOut }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ session, expired, start, signOut, authenticatedRequest }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = Omit<RequestInit, "body"> & { json?: unknown; token?: string };
+export type RequestOptions = Omit<RequestInit, "body"> & { json?: unknown; token?: string };
 
 const baseUrl = (import.meta.env.VITE_API_URL?.trim() || "/api").replace(/\/+$/, "");
 
