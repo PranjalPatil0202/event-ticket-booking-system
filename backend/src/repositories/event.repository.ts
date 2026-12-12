@@ -53,3 +53,7 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
     select: publicEventSelect,
   });
 }
+
+export function updateEventRecord(id: string, data: NewEventRecord) {
+  return prisma.event.update({ where: { id }, data, select: publicEventSelect });
+}
