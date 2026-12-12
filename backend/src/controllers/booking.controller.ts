@@ -1,3 +1,4 @@
+import { rejectAuthentication } from "../middleware/authentication.middleware.js";
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
 import { bookEvent, cancelBooking, listUserBookings } from "../services/booking.service.js";
@@ -6,7 +7,7 @@ import { eventIdSchema } from "../validators/event.validator.js";
 
 export const book: RequestHandler = async (req, res) => {
   if (!req.auth) {
-    res.status(401).json({ error: "Authentication required." });
+    rejectAuthentication(res);
     return;
   }
 
@@ -27,7 +28,7 @@ function serializeBooking<T extends { totalPrice: { toFixed(places: number): str
 
 export const myBookings: RequestHandler = async (req, res) => {
   if (!req.auth) {
-    res.status(401).json({ error: "Authentication required." });
+    rejectAuthentication(res);
     return;
   }
 
@@ -45,7 +46,7 @@ export const myBookings: RequestHandler = async (req, res) => {
 
 export const cancelBookingRequest: RequestHandler = async (req, res) => {
   if (!req.auth) {
-    res.status(401).json({ error: "Authentication required." });
+    rejectAuthentication(res);
     return;
   }
 

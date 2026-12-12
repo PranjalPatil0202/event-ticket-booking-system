@@ -1,12 +1,10 @@
 import express, { Router, type ErrorRequestHandler } from "express";
+import { rateLimit } from "express-rate-limit";
+import type { readHttpConfig } from "../config/http.js";
+import { respondToJsonParserError } from "../middleware/json-parser-error.js";
 import { login, register } from "../controllers/auth.controller.js";
 import { DuplicateEmailError } from "../exceptions/duplicate-email.error.js";
 import { InvalidCredentialsError } from "../exceptions/invalid-credentials.error.js";
-
-export const authRouter = Router();
-
-authRouter.post("/register", express.json(), register);
-authRouter.post("/login", express.json(), login);
 
 const handleAuthError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof DuplicateEmailError) {
@@ -19,18 +17,25 @@ const handleAuthError: ErrorRequestHandler = (error: unknown, _req, res, _next) 
     return;
   }
 
-  if (error instanceof Error && "type" in error) {
-    if (error.type === "entity.parse.failed") {
-      res.status(400).json({ error: "Request body must be valid JSON." });
-      return;
-    }
-    if (error.type === "entity.too.large") {
-      res.status(400).json({ error: "Request body is too large." });
-      return;
-    }
-  }
+  if (respondToJsonParserError(error, res)) return;
 
   res.status(500).json({ error: "Internal server error." });
 };
 
-authRouter.use(handleAuthError);
+export function createAuthRouter({ authWindowMs, registerLimit, loginLimit }: ReturnType<typeof readHttpConfig>) {
+  const router = Router();
+  const limiter = (limit: number) => rateLimit({
+    windowMs: authWindowMs,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    // Forwarded addresses are used only when Express trusts the sending proxy.
+    validate: { xForwardedForHeader: false },
+    message: { error: "Too many requests. Try again later." },
+  });
+
+  router.post("/register", limiter(registerLimit), express.json(), register);
+  router.post("/login", limiter(loginLimit), express.json(), login);
+  router.use(handleAuthError);
+  return router;
+}

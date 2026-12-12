@@ -20,3 +20,9 @@ if (!parsed?.JWT_SECRET || Buffer.byteLength(parsed.JWT_SECRET, "utf8") < 32) {
 if (parsed.JWT_EXPIRES_IN !== "1h") {
   throw new Error("Tests require a one-hour JWT expiration in .env.test");
 }
+
+// Existing integration suites share the loopback address. Limiter tests use production defaults.
+process.env.AUTH_REGISTER_RATE_LIMIT = "1000";
+process.env.AUTH_LOGIN_RATE_LIMIT = "1000";
+delete process.env.AUTH_RATE_LIMIT_WINDOW_SECONDS;
+delete process.env.TRUSTED_PROXY_CIDRS;

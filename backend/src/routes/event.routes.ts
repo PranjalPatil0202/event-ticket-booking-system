@@ -1,4 +1,5 @@
 import express, { Router, type ErrorRequestHandler } from "express";
+import { respondToJsonParserError } from "../middleware/json-parser-error.js";
 import { book } from "../controllers/booking.controller.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { addSeats, create, list, remove, search, update } from "../controllers/event.controller.js";
@@ -44,16 +45,7 @@ const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next)
     return;
   }
 
-  if (error instanceof Error && "type" in error) {
-    if (error.type === "entity.parse.failed") {
-      res.status(400).json({ error: "Request body must be valid JSON." });
-      return;
-    }
-    if (error.type === "entity.too.large") {
-      res.status(400).json({ error: "Request body is too large." });
-      return;
-    }
-  }
+  if (respondToJsonParserError(error, res)) return;
 
   res.status(500).json({ error: "Internal server error." });
 };

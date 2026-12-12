@@ -1,4 +1,5 @@
 import express, { Router, type ErrorRequestHandler } from "express";
+import { respondToJsonParserError } from "../middleware/json-parser-error.js";
 import { cancelBookingRequest, myBookings } from "../controllers/booking.controller.js";
 import { BookingNotFoundError } from "../exceptions/booking-not-found.error.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
@@ -18,12 +19,12 @@ const handleBookingError: ErrorRequestHandler = (error: unknown, _req, res, _nex
     res.status(409).json({ error: error.message });
     return;
   }
-  const invalidBody = error instanceof Error && "type" in error &&
-    (error.type === "entity.parse.failed" || error.type === "entity.too.large");
-  if (error instanceof URIError || invalidBody) {
+  if (error instanceof URIError) {
     res.status(400).json({ error: "Invalid cancellation request." });
     return;
   }
+
+  if (respondToJsonParserError(error, res, "Invalid cancellation request.")) return;
 
   res.status(500).json({ error: "Internal server error." });
 };

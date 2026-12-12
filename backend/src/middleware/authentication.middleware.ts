@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { RequestHandler, Response } from "express";
 import type { Role } from "../generated/prisma/enums.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 
@@ -10,16 +10,20 @@ declare global {
   }
 }
 
+export function rejectAuthentication(res: Response, message = "Authentication required.") {
+  res.set("WWW-Authenticate", "Bearer").status(401).json({ error: message });
+}
+
 export const authenticate: RequestHandler = (req, res, next) => {
   const [authorization, ...additionalFields] = req.headersDistinct.authorization ?? [];
   if (authorization === undefined) {
-    res.status(401).json({ error: "Authentication required." });
+    rejectAuthentication(res);
     return;
   }
 
   const token = /^Bearer +(\S+)$/i.exec(authorization)?.[1];
   if (additionalFields.length > 0 || !token) {
-    res.status(401).json({ error: "Invalid authorization header." });
+    rejectAuthentication(res, "Invalid authorization header.");
     return;
   }
 
@@ -27,7 +31,7 @@ export const authenticate: RequestHandler = (req, res, next) => {
     const { sub, role } = verifyAccessToken(token);
     req.auth = { userId: sub, role };
   } catch {
-    res.status(401).json({ error: "Invalid authentication token." });
+    rejectAuthentication(res, "Invalid authentication token.");
     return;
   }
 
