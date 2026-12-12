@@ -186,3 +186,21 @@ it("require ADMIN for event deletion", async () => {
 
   expect(response.status).toBe(403);
 });
+
+it("delete an existing event as ADMIN and return an empty 204", async () => {
+  const event = await seedEvent({ name: "Delete " + randomUUID() });
+  const searchBefore = await authorized("get", searchPath, "USER").query({ name: event.name });
+
+  const response = await authorized("delete", listPath + "/" + event.id);
+  const listing = await authorized("get", listPath, "USER");
+  const search = await authorized("get", searchPath, "USER").query({ name: event.name });
+
+  expect(searchBefore.body).toContainEqual(expect.objectContaining({ id: event.id }));
+  expect(response.status).toBe(204);
+  expect(response.text).toBe("");
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toBeNull();
+  expect(listing.status).toBe(200);
+  expect(listing.body).not.toContainEqual(expect.objectContaining({ id: event.id }));
+  expect(search.status).toBe(200);
+  expect(search.body).toEqual([]);
+});
