@@ -65,6 +65,12 @@ export const update: RequestHandler = async (req, res) => {
 };
 
 export const remove: RequestHandler = async (req, res) => {
-  await deleteEvent(String(req.params.id));
+  const id = eventIdSchema.safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "Invalid event ID." });
+    return;
+  }
+
+  await deleteEvent(id.data);
   res.status(204).end();
 };
