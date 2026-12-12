@@ -84,8 +84,9 @@ it("return strictly upcoming events including sold-out events", async () => {
 
 it("order upcoming events by start time then ID", async () => {
   const later = await seedEvent({ dateTime: new Date("2099-01-03T00:00:00Z") });
-  const higher = await seedEvent({ id: "ffffffff-ffff-4fff-afff-ffffffffffff" });
-  const lower = await seedEvent({ id: "00000000-0000-4000-8000-000000000001" });
+  const [lowerId, higherId] = [randomUUID(), randomUUID()].sort();
+  const higher = await seedEvent({ id: higherId });
+  const lower = await seedEvent({ id: lowerId });
 
   const response = await getEvents(listPath, "ADMIN");
 

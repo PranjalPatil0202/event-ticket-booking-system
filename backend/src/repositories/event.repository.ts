@@ -2,6 +2,19 @@ import { prisma } from "../config/prisma.js";
 import { Prisma } from "../generated/prisma/client.js";
 import type { EventSearchInput } from "../validators/event.validator.js";
 
+const publicEventSelect = {
+  id: true,
+  eventCode: true,
+  name: true,
+  venue: true,
+  category: true,
+  dateTime: true,
+  price: true,
+  availableSeats: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.EventSelect;
+
 type NewEventRecord = Pick<
   Prisma.EventCreateInput,
   "eventCode" | "name" | "venue" | "category" | "dateTime" | "price" | "availableSeats"
@@ -11,18 +24,7 @@ export async function createEventRecord(data: NewEventRecord) {
   try {
     return await prisma.event.create({
       data,
-      select: {
-        id: true,
-        eventCode: true,
-        name: true,
-        venue: true,
-        category: true,
-        dateTime: true,
-        price: true,
-        availableSeats: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: publicEventSelect,
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -48,5 +50,6 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
       price: { gte: filters.minPrice, lte: filters.maxPrice },
     },
     orderBy: [{ dateTime: "asc" }, { id: "asc" }],
+    select: publicEventSelect,
   });
 }

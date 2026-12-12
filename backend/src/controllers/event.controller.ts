@@ -38,13 +38,8 @@ function hasValidQueryEncoding(url: string) {
 }
 
 export const search: RequestHandler = async (req, res) => {
-  if (!hasValidQueryEncoding(req.originalUrl)) {
-    res.status(400).json({ error: "Invalid event search query." });
-    return;
-  }
-
   const query = eventSearchSchema.safeParse(req.query);
-  if (!query.success) {
+  if (!query.success || !hasValidQueryEncoding(req.originalUrl)) {
     res.status(400).json({ error: "Invalid event search query." });
     return;
   }
