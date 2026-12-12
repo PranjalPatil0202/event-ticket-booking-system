@@ -469,6 +469,22 @@ describe("booking concurrency", () => {
     await expectInventory(event.id, 9, 0);
   });
 
+
+  it("preserves cancellation capacity across queued booking and seat addition", async () => {
+    const [event, admin, buyer] = await Promise.all([
+      seedEvent({ availableSeats: 2_147_483_646 }), seedUser("ADMIN"), seedUser(),
+    ]);
+    const [booked, accepted, rejected] = await queueOnEvent(event.id, [
+      purchase(event.id, buyer, 2),
+      addSeatsRequest(event.id, admin).send({ seats: 1 }),
+      addSeatsRequest(event.id, admin).send({ seats: 1 }),
+    ]);
+
+    expect([booked.status, accepted.status, rejected.status]).toEqual([201, 200, 409]);
+    await expectInventory(event.id, 2_147_483_645, 1);
+    expect((await cancel(booked.body.id, buyer)).status).toBe(200);
+    await expectInventory(event.id, 2_147_483_647, 1);
+  });
   it("lets only one concurrent increment reach the inventory limit", async () => {
     const [event, admin] = await Promise.all([
       seedEvent({ availableSeats: 2_147_483_646 }), seedUser("ADMIN"),
@@ -951,6 +967,28 @@ describe("atomic admin seat addition", () => {
     await expectInventory(event.id, 10, 2);
   });
 
+
+  it("reserves room for every confirmed ticket while excluding cancelled history", async () => {
+    const [event, admin, firstBuyer, secondBuyer] = await Promise.all([
+      seedEvent({ availableSeats: 0 }), seedUser("ADMIN"), seedUser(), seedUser(),
+    ]);
+    const first = await confirmedBooking(firstBuyer.id, event.id);
+    const second = await confirmedBooking(secondBuyer.id, event.id);
+    await seedHistory(event.id, firstBuyer.id);
+    const reserved = first.ticketQuantity + second.ticketQuantity;
+    const remainingCapacity = 2_147_483_647 - reserved;
+
+    const overflow = await addSeatsRequest(event.id, admin).send({ seats: remainingCapacity + 1 });
+    expect(overflow.status).toBe(409);
+    await expectInventory(event.id, 0, 3);
+
+    const atLimit = await addSeatsRequest(event.id, admin).send({ seats: remainingCapacity });
+    expect(atLimit.status).toBe(200);
+    expect(atLimit.body.availableSeats).toBe(remainingCapacity);
+    expect((await cancel(first.id, firstBuyer)).status).toBe(200);
+    expect((await cancel(second.id, secondBuyer)).status).toBe(200);
+    await expectInventory(event.id, 2_147_483_647, 3);
+  });
   it("rejects overflow without changing the row and accepts the exact PostgreSQL limit", async () => {
     const [admin, event] = await Promise.all([
       seedUser("ADMIN"), seedEvent({ availableSeats: 2_147_483_646 }),
