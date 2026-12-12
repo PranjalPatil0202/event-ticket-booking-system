@@ -31,5 +31,5 @@ export async function updateEvent(id: string, details: EventCreationInput) {
 }
 
 export async function deleteEvent(id: string) {
-  await deleteEventRecord(id);
+  if (!(await deleteEventRecord(id))) throw new EventNotFoundError();
 }
