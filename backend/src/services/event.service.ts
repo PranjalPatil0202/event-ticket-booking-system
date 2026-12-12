@@ -25,6 +25,7 @@ export async function updateEvent(id: string, details: EventCreationInput) {
   requireFutureStart(details.dateTime);
   const result = await updateEventRecord(id, details);
   if (result.kind === "missing") throw new EventNotFoundError();
+  if (result.kind === "conflict") throw new DuplicateEventCodeError();
 
   return result.event;
 }

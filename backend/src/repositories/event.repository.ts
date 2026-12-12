@@ -60,6 +60,10 @@ export async function updateEventRecord(id: string, data: NewEventRecord) {
     return { kind: "updated", event } as const;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return { kind: "missing" } as const;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const target = error.meta?.target;
+      if (Array.isArray(target) && target.includes("eventCode")) return { kind: "conflict" } as const;
+    }
     throw error;
   }
 }
