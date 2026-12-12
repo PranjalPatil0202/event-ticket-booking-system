@@ -1,6 +1,7 @@
 import express, { Router, type ErrorRequestHandler } from "express";
 import { create, list, search, update } from "../controllers/event.controller.js";
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
+import { EventNotFoundError } from "../exceptions/event-not-found.error.js";
 import { InvalidEventDateError } from "../exceptions/invalid-event-date.error.js";
 import { authenticate } from "../middleware/authentication.middleware.js";
 import { requireRole } from "../middleware/authorization.middleware.js";
@@ -13,6 +14,11 @@ eventRouter.get("/search", authenticate, search);
 eventRouter.put("/:id", authenticate, requireRole("ADMIN"), express.json(), update);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof EventNotFoundError) {
+    res.status(404).json({ error: error.message });
+    return;
+  }
+
   if (error instanceof URIError) {
     res.status(400).json({ error: "Invalid event ID." });
     return;

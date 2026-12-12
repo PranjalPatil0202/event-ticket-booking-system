@@ -54,6 +54,12 @@ export function findUpcomingEvents(now: Date, filters: EventSearchInput) {
   });
 }
 
-export function updateEventRecord(id: string, data: NewEventRecord) {
-  return prisma.event.update({ where: { id }, data, select: publicEventSelect });
+export async function updateEventRecord(id: string, data: NewEventRecord) {
+  try {
+    const event = await prisma.event.update({ where: { id }, data, select: publicEventSelect });
+    return { kind: "updated", event } as const;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return { kind: "missing" } as const;
+    throw error;
+  }
 }
