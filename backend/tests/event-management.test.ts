@@ -119,3 +119,17 @@ it("return 404 when the event to update does not exist", async () => {
   expect(response.status).toBe(404);
   expect(response.body).toEqual({ error: "Event not found." });
 });
+
+it("return 409 for a normalized code belonging to another event", async () => {
+  const event = await seedEvent();
+  const other = await seedEvent();
+
+  const response = await authorized("put", listPath + "/" + event.id)
+    .send({ ...updateBody(), eventCode: " " + other.eventCode.toLowerCase() + " " });
+
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({ error: "Event code is already registered." });
+  expect(await prisma.event.findUnique({ where: { id: event.id } })).toMatchObject({
+    eventCode: event.eventCode, name: event.name,
+  });
+});
