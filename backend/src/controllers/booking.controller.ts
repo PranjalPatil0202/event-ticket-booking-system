@@ -50,7 +50,10 @@ export const cancelBookingRequest: RequestHandler = async (req, res) => {
   }
 
   const id = bookingIdSchema.safeParse(req.params.id);
-  if (!id.success || !cancelBookingSchema.safeParse(req.body).success) {
+  const hasBody = Number(req.headers["content-length"] ?? 0) > 0 ||
+    req.headers["transfer-encoding"] !== undefined;
+  const unparsedBody = hasBody && req.body === undefined;
+  if (!id.success || unparsedBody || !cancelBookingSchema.safeParse(req.body).success) {
     res.status(400).json({ error: "Invalid cancellation request." });
     return;
   }

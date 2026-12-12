@@ -18,7 +18,9 @@ const handleBookingError: ErrorRequestHandler = (error: unknown, _req, res, _nex
     res.status(409).json({ error: error.message });
     return;
   }
-  if (error instanceof URIError || (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed")) {
+  const invalidBody = error instanceof Error && "type" in error &&
+    (error.type === "entity.parse.failed" || error.type === "entity.too.large");
+  if (error instanceof URIError || invalidBody) {
     res.status(400).json({ error: "Invalid cancellation request." });
     return;
   }
