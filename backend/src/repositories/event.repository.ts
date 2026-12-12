@@ -105,3 +105,7 @@ export async function restoreEventSeats(transaction: Prisma.TransactionClient, i
   });
   return count === 1;
 }
+
+export function findEventRecord(id: string) {
+  return prisma.event.findUnique({ where: { id }, select: publicEventSelect });
+}

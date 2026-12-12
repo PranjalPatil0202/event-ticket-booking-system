@@ -39,3 +39,5 @@ export const eventSearchSchema = z.strictObject({
 export type EventSearchInput = z.infer<typeof eventSearchSchema>;
 
 export const eventIdSchema = z.uuid();
+
+export const addSeatsSchema = z.strictObject({ seats: z.int32().positive() });

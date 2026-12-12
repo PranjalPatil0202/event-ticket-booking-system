@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
-import { createEvent, deleteEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
-import { eventWriteSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
+import { createEvent, deleteEvent, listUpcomingEvents, updateEvent, validateEventSeatAddition } from "../services/event.service.js";
+import { addSeatsSchema, eventWriteSchema, eventIdSchema, eventListingSchema, eventSearchSchema } from "../validators/event.validator.js";
 
 export const create: RequestHandler = async (req, res) => {
   const input = eventWriteSchema.safeParse(req.body);
@@ -70,4 +70,16 @@ export const remove: RequestHandler = async (req, res) => {
 
   await deleteEvent(id.data);
   res.status(204).end();
+};
+
+export const addSeats: RequestHandler = async (req, res) => {
+  const id = eventIdSchema.safeParse(req.params.id);
+  const input = addSeatsSchema.safeParse(req.body);
+  if (!id.success || !input.success) {
+    res.status(400).json({ error: "Invalid seat addition request." });
+    return;
+  }
+
+  await validateEventSeatAddition(id.data);
+  res.sendStatus(501);
 };
