@@ -15,13 +15,13 @@ Eventora is a full-stack Event Ticket Booking System built for the Incubyte TDD 
 
 | Welcome | Discover events |
 | --- | --- |
-| ![Eventora welcome with attendee and admin sign-in choices](docs/screenshots/welcome-production.png) | ![Attendee dashboard with upcoming events and search filters](docs/screenshots/discover-events-production.png) |
+| ![Eventora welcome with attendee and admin sign-in choices](docs/screenshots/welcome-production.png) | ![Attendee dashboard with upcoming events and search filters](docs/screenshots/05-discover-desktop.png) |
 | Choose a portal or register an attendee account. | Combine text, UTC date and price filters. |
 | **My Bookings** | **Admin sign-in** |
-| ![Empty booking history for a dedicated test attendee](docs/screenshots/my-bookings-production.png) | ![Administrator sign-in screen with blank fields](docs/screenshots/admin-sign-in-production.png) |
-| Booking history for a newly registered test account. | Entry point for separately provisioned administrators. |
+| ![Attendee My Bookings screen](docs/screenshots/07-my-bookings-desktop.png) | ![Administrator sign-in screen](docs/screenshots/03-admin-login-desktop.png) |
+| View upcoming tickets and booking history. | Entry point for separately provisioned administrators. |
 
-All four images are production browser captures from the 13 December 2026 smoke test at 1440 × 1000. The signed-in views use a dedicated test identity. The catalogue had no upcoming events during that check.
+The welcome screenshot is from the 13 December 2026 production smoke test. The other screenshots show the updated attendee and administrator views.
 
 ## Contents
 
