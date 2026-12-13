@@ -275,3 +275,31 @@ it("stops adding seats when an event reaches its start with the dialog open", as
   expect(dialog.getByText("Event has already started.")).toBeVisible();
   expect(writes()).toHaveLength(0);
 });
+
+it("uses the loaded version and refreshes after a stale edit", async () => {
+  mutate = async () => {
+    list = async () => Response.json([{ ...show, availableSeats: 12 }]);
+    return Response.json({ error: "This event changed since you opened it." }, { status: 412 });
+  };
+  const dialog = await openAction("Edit Night Sessions");
+  fill({ Venue: "New hall" });
+  await userEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("This event changed since you opened it.");
+  expect(new Headers(writes()[0][1]?.headers).get("If-Match")).toBe(JSON.stringify(show.updatedAt));
+  expect(await screen.findByText("12 seats available")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
+});
+
+it("keeps the seat increase key and payload on a manual retry after a lost response", async () => {
+  mutate = async () => { throw new TypeError("Failed to fetch"); };
+  const dialog = await openAction("Add seats to Night Sessions");
+  fill({ "Seats to add": "3" });
+  await userEvent.click(dialog.getByRole("button", { name: "Add seats" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(/outcome is unknown/i);
+  expect(writes()).toHaveLength(1);
+  await userEvent.click(dialog.getByRole("button", { name: "Add seats" }));
+  const keys = writes().map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual([keys[0], keys[0]]);
+  expect(writes().map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ seats: 3 }, { seats: 3 }]);
+});

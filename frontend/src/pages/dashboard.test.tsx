@@ -207,3 +207,16 @@ it("clears the protected session if Express rejects a booking token", async () =
   expect(await screen.findByText("Your session expired. Sign in again.")).toBeVisible();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("reuses one idempotency key when manually retrying an ambiguous booking response", async () => {
+  book = async () => { throw new TypeError("Failed to fetch"); };
+  const dialog = within(await viewBooking());
+  await userEvent.click(dialog.getByRole("button", { name: "Confirm booking" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(/outcome is unknown/i);
+  expect(calls(`/api/events/${show.id}/book`)).toHaveLength(1);
+  await userEvent.click(dialog.getByRole("button", { name: "Confirm booking" }));
+  const requests = calls(`/api/events/${show.id}/book`);
+  const keys = requests.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual([keys[0], keys[0]]);
+});
