@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18.3
+        env:
+          POSTGRES_USER: eventora_ci
+          POSTGRES_DB: event_ticket_booking_test
+          # Disposable authentication for this job's PostgreSQL instance.
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U eventora_ci -d event_ticket_booking_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Prepare test database
+        env:
+          CI_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          umask 077
+          db_password="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-ci-only"
+          export DATABASE_URL="postgresql://eventora_ci:${db_password}@127.0.0.1:${CI_POSTGRES_PORT}/event_ticket_booking_test?schema=public"
+          jwt_secret="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
+          printf '::add-mask::%s\n' "$db_password" "$DATABASE_URL" "$jwt_secret"
+          printf '%s\n' \
+            'NODE_ENV=test' \
+            'PORT=0' \
+            "DATABASE_URL=$DATABASE_URL" \
+            "JWT_SECRET=$jwt_secret" \
+            'JWT_EXPIRES_IN=1h' > .env.test
+          npm exec -- prisma generate --schema prisma/schema.prisma
+          npm exec -- prisma migrate deploy --schema prisma/schema.prisma
+      - name: Run tests
+        run: npm test -- --maxWorkers=2
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build

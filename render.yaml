@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: eventora-api
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: backend
+    autoDeployTrigger: 'off'
+    healthCheckPath: /api/health
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm exec -- prisma generate --schema prisma/schema.prisma &&
+      npm run build &&
+      cp src/generated/prisma/libquery_engine-*.so.node dist/generated/prisma/
+    startCommand: npm exec -- prisma migrate deploy --schema prisma/schema.prisma && npm start
+    envVars:
+      - key: NODE_VERSION
+        value: '22.21.1'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
