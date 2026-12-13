@@ -80,8 +80,9 @@ export function withLockedEvent<T>(
     transaction: Prisma.TransactionClient,
     event: Prisma.EventGetPayload<{ select: typeof publicEventSelect }> | null,
   ) => Promise<T>,
+  existingTransaction?: Prisma.TransactionClient,
 ) {
-  return prisma.$transaction(async (transaction) => {
+  async function lockAndRun(transaction: Prisma.TransactionClient) {
     // Serialize booking and admin changes before reading inventory or booking history.
     const [locked] = await transaction.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Event" WHERE id = ${id}::uuid FOR UPDATE
@@ -90,7 +91,8 @@ export function withLockedEvent<T>(
       ? await transaction.event.findUnique({ where: { id }, select: publicEventSelect })
       : null;
     return action(transaction, event);
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+  return existingTransaction ? lockAndRun(existingTransaction) : prisma.$transaction(lockAndRun, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 export async function deductEventSeats(transaction: Prisma.TransactionClient, id: string, tickets: number) {

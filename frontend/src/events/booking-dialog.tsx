@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
+import { beginIntent, finishIntent, pendingIntent } from "../api/mutation-intent";
 import type { Booking, Event } from "../api/contracts";
 import { useSession } from "../auth/session";
 import { Button, Dialog, ErrorMessage, Input, Loading } from "../components/ui";
@@ -23,20 +24,22 @@ interface BookingDialogProps {
 export function BookingDialog({
   event, started, refreshing, availabilityUnknown, onClose, onBooked, onConflict,
 }: BookingDialogProps) {
-  const { authenticatedRequest } = useSession();
-  const [value, setValue] = useState("1");
+  const { authenticatedRequest, session } = useSession();
+  const scope = session?.user.id + ":book:" + event.id;
+  const [value, setValue] = useState(() => String(pendingIntent(scope)?.quantity ?? 1));
+  const [unknown, setUnknown] = useState(() => Boolean(pendingIntent(scope)));
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const attempt = useRef<AbortController | null>(null);
   const quantity = ticketCount(value);
-  const disabled = started || refreshing || availabilityUnknown || event.availableSeats <= 0;
+  const disabled = !unknown && (started || refreshing || availabilityUnknown || event.availableSeats <= 0);
 
   useEffect(() => () => attempt.current?.abort(), []);
 
   async function submit(eventSubmit: FormEvent<HTMLFormElement>) {
     eventSubmit.preventDefault();
     if (attempt.current || disabled) return;
-    if (Date.parse(event.dateTime) <= Date.now()) {
+    if (!unknown && Date.parse(event.dateTime) <= Date.now()) {
       setError("Event has already started.");
       onConflict();
       return;
@@ -45,7 +48,7 @@ export function BookingDialog({
       setError("Enter a positive whole number of tickets.");
       return;
     }
-    if (quantity > event.availableSeats) {
+    if (!unknown && quantity > event.availableSeats) {
       setError(event.availableSeats === 1 ? "Only 1 seat is available." : `Only ${event.availableSeats} seats are available.`);
       return;
     }
@@ -54,15 +57,21 @@ export function BookingDialog({
     setPending(true);
     const controller = new AbortController();
     attempt.current = controller;
+    const key = beginIntent(scope, quantity);
     try {
       const booking = await authenticatedRequest<Booking>(`/events/${encodeURIComponent(event.id)}/book`, {
-        method: "POST", json: { tickets: quantity }, signal: controller.signal,
+        method: "POST", json: { tickets: quantity }, signal: controller.signal, headers: { "Idempotency-Key": key },
       });
+      finishIntent(scope, key);
       if (!controller.signal.aborted) onBooked(booking);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof ApiError ? error.message : "Booking could not be completed. Try again.");
-        if (error instanceof ApiError && (error.status === 409 || error.status === 404)) onConflict();
+        const uncertain = error instanceof ApiError && error.outcomeUnknown;
+        setUnknown(uncertain);
+        if (!uncertain) finishIntent(scope, key);
+        setError(uncertain ? "The booking outcome is unknown. Retry this booking safely or check My bookings."
+          : error instanceof ApiError ? error.message : "Booking could not be completed. Try again.");
+        if (error instanceof ApiError && (uncertain || error.status === 409 || error.status === 404)) onConflict();
       }
     } finally {
       attempt.current = null;
@@ -79,7 +88,7 @@ export function BookingDialog({
       </dl>
       <form onSubmit={submit} className="booking-form" noValidate aria-busy={pending}>
         <Input label="Ticket quantity" name="tickets" inputMode="numeric" value={value}
-          disabled={pending || disabled} onChange={(change) => { setValue(change.target.value); setError(""); }} />
+          disabled={pending || disabled || unknown} onChange={(change) => { setValue(change.target.value); setError(""); }} />
         <div className="booking-total">
           <span>Estimated total</span>
           <output aria-label="Estimated total">{quantity === null ? "—" : formatPrice(event.price, quantity)}</output>

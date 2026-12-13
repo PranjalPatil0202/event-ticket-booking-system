@@ -474,13 +474,14 @@ describe("booking concurrency", () => {
     const [event, admin, buyer] = await Promise.all([
       seedEvent({ availableSeats: 2_147_483_646 }), seedUser("ADMIN"), seedUser(),
     ]);
-    const [booked, accepted, rejected] = await queueOnEvent(event.id, [
+    const [booked, ...increments] = await queueOnEvent(event.id, [
       purchase(event.id, buyer, 2),
       addSeatsRequest(event.id, admin).send({ seats: 1 }),
       addSeatsRequest(event.id, admin).send({ seats: 1 }),
     ]);
 
-    expect([booked.status, accepted.status, rejected.status]).toEqual([201, 200, 409]);
+    expect(booked.status).toBe(201);
+    expect(increments.map(({ status }) => status).sort()).toEqual([200, 409]);
     await expectInventory(event.id, 2_147_483_645, 1);
     expect((await cancel(booked.body.id, buyer)).status).toBe(200);
     await expectInventory(event.id, 2_147_483_647, 1);

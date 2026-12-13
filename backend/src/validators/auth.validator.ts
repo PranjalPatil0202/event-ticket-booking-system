@@ -3,7 +3,7 @@ import { z } from "zod";
 export const registrationSchema = z.strictObject({
   name: z.string({ error: "Name must be a string." }).trim().min(1, {
     error: "Name is required.",
-  }),
+  }).refine((value) => !value.includes("\0"), { error: "Name must not contain NUL characters." }),
   email: z.string({ error: "Email must be a string." }).trim().toLowerCase().pipe(
     z.email({ error: "Email must be a valid email address." }),
   ),

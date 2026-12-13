@@ -1,3 +1,4 @@
+import { idempotencyKeySchema } from "../validators/mutation-headers.js";
 import { rejectAuthentication } from "../middleware/authentication.middleware.js";
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
@@ -18,8 +19,13 @@ export const book: RequestHandler = async (req, res) => {
     return;
   }
 
-  const booking = await bookEvent(id.data, req.auth.userId, body.data.tickets);
-  res.status(201).json(serializeBooking(booking));
+  const key = idempotencyKeySchema.safeParse(req.get("Idempotency-Key"));
+  if (!key.success) {
+    res.status(400).json({ error: "Invalid Idempotency-Key." });
+    return;
+  }
+
+  res.status(201).json(await bookEvent(id.data, req.auth.userId, body.data.tickets, key.data));
 };
 
 function serializeBooking<T extends { totalPrice: { toFixed(places: number): string } }>(booking: T) {

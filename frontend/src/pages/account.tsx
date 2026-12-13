@@ -7,12 +7,13 @@ import { readAccountFields, validateAccount, type FieldErrors } from "../auth/fo
 import { useSession } from "../auth/session";
 import { Button, Card, ErrorMessage, Input } from "../components/ui";
 
-function submissionMessage(error: unknown) {
+function submissionMessage(error: unknown, isLogin: boolean) {
   if (!(error instanceof ApiError)) return "The request could not be completed. Try again.";
   if (error.status === 429 && error.retryAfter && /^\d+$/.test(error.retryAfter)) {
     const seconds = Number(error.retryAfter);
     return `Too many requests. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
   }
+  if (!isLogin && error.outcomeUnknown) return "The registration outcome is unknown. Try signing in before submitting again.";
   return error.message;
 }
 
@@ -60,7 +61,7 @@ export function Account({ mode }: { mode: "login" | "register" }) {
         }
       }
     } catch (error) {
-      if (!controller.signal.aborted) setSubmitError(submissionMessage(error));
+      if (!controller.signal.aborted) setSubmitError(submissionMessage(error, isLogin));
     } finally {
       attempt.current = null;
       if (!controller.signal.aborted) setPending(false);

@@ -37,7 +37,7 @@ async function actor(role: Role = "ADMIN") {
 function details() {
   const eventCode = randomUUID().toUpperCase();
   codes.push(eventCode);
-  return { eventCode, name: "Rooftop", venue: "Hall", category: "Music", dateTime: "2099-01-05T20:00:00.000Z", price: "10.00", availableSeats: 6 };
+  return { eventCode, name: "Rooftop", venue: "Hall", category: "Music", dateTime: new Date(Date.now() + 86_400_000).toISOString(), price: "10.00", availableSeats: 6 };
 }
 async function event() {
   const fields = details();

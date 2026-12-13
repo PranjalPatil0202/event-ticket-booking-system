@@ -1,3 +1,4 @@
+import { withMutationReceipt } from "../repositories/mutation-receipt.repository.js";
 import { BookingNotFoundError } from "../exceptions/booking-not-found.error.js";
 import type { BookingStatus } from "../generated/prisma/enums.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
@@ -8,15 +9,17 @@ import { deductEventSeats, incrementEventSeats, withLockedEvent } from "../repos
 
 const BookingDecimal = Prisma.Decimal.clone({ precision: 22 });
 
-export function bookEvent(eventId: string, userId: string, tickets: number) {
-  return withLockedEvent(eventId, async (transaction, event) => {
+export function bookEvent(eventId: string, userId: string, tickets: number, key?: string) {
+  const receipt = key ? { userId, key, operation: "book" as const, fingerprint: eventId.toLowerCase() + ":" + tickets } : undefined;
+  return withMutationReceipt(receipt, (existingTransaction) => withLockedEvent(eventId, async (transaction, event) => {
     if (!event) throw new EventNotFoundError();
     assertBookable(event, tickets);
 
     const total = new BookingDecimal(event.price.toString()).times(tickets);
     await deductEventSeats(transaction, eventId, tickets);
-    return createBookingRecord(transaction, { eventId, userId, ticketQuantity: tickets, totalPrice: total.toFixed(2) });
-  });
+    const booking = await createBookingRecord(transaction, { eventId, userId, ticketQuantity: tickets, totalPrice: total.toFixed(2) });
+    return { ...booking, totalPrice: booking.totalPrice.toFixed(2), bookedAt: booking.bookedAt.toISOString() };
+  }, existingTransaction));
 }
 
 function assertBookable(event: { dateTime: Date; availableSeats: number }, tickets: number) {

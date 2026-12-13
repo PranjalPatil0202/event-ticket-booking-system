@@ -22,7 +22,7 @@ export function Bookings() {
     <>
       <header className="booking-page-heading">
         <h1 className="page-title">My bookings</h1>
-        <p className="muted">Your upcoming tickets and booking history.</p>
+        <p className="muted">Your upcoming tickets and booking history. Dates display in your local timezone.</p>
       </header>
       {cancelled && <div role="status" className="booking-success">
         <CheckCircle2 size={22} aria-hidden="true" />

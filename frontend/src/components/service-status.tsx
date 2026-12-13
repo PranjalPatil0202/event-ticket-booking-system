@@ -18,7 +18,7 @@ export function ServiceStatus() {
     return () => controller.abort();
   }, []);
 
-  if (status === "checking") return <Loading label="Checking service" />;
-  if (status === "offline") return <ErrorMessage>Booking service unavailable</ErrorMessage>;
-  return <span className="feedback" role="status"><span className="status-dot" />Booking service online</span>;
+  if (status === "checking") return <Loading label="Checking API reachability" />;
+  if (status === "offline") return <ErrorMessage>API unreachable</ErrorMessage>;
+  return <span className="feedback" role="status"><span className="status-dot" />API reachable</span>;
 }

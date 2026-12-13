@@ -1,10 +1,9 @@
-const dateTime = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+export function browserTimezone() {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 export function formatDateTime(value: string) {
-  return dateTime.format(new Date(value));
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
 export function minorUnits(decimal: string) {

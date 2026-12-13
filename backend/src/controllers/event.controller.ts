@@ -1,3 +1,5 @@
+import { rejectAuthentication } from "../middleware/authentication.middleware.js";
+import { eventVersionSchema, idempotencyKeySchema } from "../validators/mutation-headers.js";
 import type { RequestHandler } from "express";
 import { serializeEvent } from "../serializers/event.serializer.js";
 import { addEventSeats, createEvent, deleteEvent, listUpcomingEvents, updateEvent } from "../services/event.service.js";
@@ -57,7 +59,13 @@ export const update: RequestHandler = async (req, res) => {
     return;
   }
 
-  const event = await updateEvent(id.data, input.data);
+  const version = eventVersionSchema.safeParse(req.get("If-Match"));
+  if (!version.success) {
+    res.status(400).json({ error: "If-Match must be a quoted event version." });
+    return;
+  }
+
+  const event = await updateEvent(id.data, input.data, version.data);
   res.json(serializeEvent(event));
 };
 
@@ -73,6 +81,10 @@ export const remove: RequestHandler = async (req, res) => {
 };
 
 export const addSeats: RequestHandler = async (req, res) => {
+  if (!req.auth) {
+    rejectAuthentication(res);
+    return;
+  }
   const id = eventIdSchema.safeParse(req.params.id);
   const input = addSeatsSchema.safeParse(req.body);
   if (!id.success || !input.success) {
@@ -80,6 +92,11 @@ export const addSeats: RequestHandler = async (req, res) => {
     return;
   }
 
-  const event = await addEventSeats(id.data, input.data.seats);
-  res.json(serializeEvent(event));
+  const key = idempotencyKeySchema.safeParse(req.get("Idempotency-Key"));
+  if (!key.success) {
+    res.status(400).json({ error: "Invalid Idempotency-Key." });
+    return;
+  }
+
+  res.json(await addEventSeats(id.data, input.data.seats, req.auth.userId, key.data));
 };

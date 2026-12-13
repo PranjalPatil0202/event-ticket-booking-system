@@ -1,3 +1,4 @@
+import { StaleEventVersionError } from "../exceptions/stale-event-version.error.js";
 import express, { Router, type ErrorRequestHandler } from "express";
 import { respondToJsonParserError } from "../middleware/json-parser-error.js";
 import { book } from "../controllers/booking.controller.js";
@@ -20,6 +21,11 @@ eventRouter.post("/:id/book", authenticate, express.json(), book);
 eventRouter.post("/:id/add-seats", authenticate, requireRole("ADMIN"), express.json(), addSeats);
 
 const handleEventError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof StaleEventVersionError) {
+    res.status(412).json({ error: error.message });
+    return;
+  }
+
   if (error instanceof EventConflictError) {
     res.status(409).json({ error: error.message });
     return;

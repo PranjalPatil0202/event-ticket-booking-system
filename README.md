@@ -419,3 +419,9 @@ Startup validation runs in separate Node processes outside Vitest's coverage ins
 - Listing, search, and My Bookings return complete matching arrays without pagination.
 - PostgreSQL 18 returns SQLSTATE `23001` for `RESTRICT` delete violations. During migration verification, Prisma 6.12.0 surfaced a direct blocked delete as an unknown request error. The database preserved confirmed and cancelled history, and the event deletion API returned `409` through its explicit history check. [PostgreSQL 18 release notes](https://www.postgresql.org/docs/18/release-18.html)
 - The 11 agreed backend endpoints were verified. The original Incubyte assessment document was unavailable for a complete compliance comparison.
+
+## Mutation reliability
+
+- Admin edits send the event timestamp from the loaded representation as a quoted `If-Match` value. PostgreSQL advances `updatedAt` monotonically, including writes within one clock tick. A stale value returns `412` and the dashboard refreshes the list. Older clients can still submit without the header.
+- Booking and add-seats accept an optional `Idempotency-Key` of up to 128 ASCII letters, digits, hyphens or underscores. The same authenticated user, operation, key and payload receive the original success status and body. Reusing the key for another payload returns `409`. The key receipt and the mutation commit together. Receipts are retained with the user's account.
+- The browser times out requests after 10 seconds. It distinguishes an unconfirmed mutation outcome from a server rejection and never retries a write automatically. It retains unresolved booking and seat-increase keys in memory for the active sign-in session. Check server state before retrying after a reload or logout.

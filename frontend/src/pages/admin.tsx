@@ -22,7 +22,7 @@ export function Admin() {
       <header className="admin-heading">
         <div>
           <h1 className="page-title">Admin dashboard</h1>
-          <p className="muted">Create and manage upcoming events.</p>
+          <p className="muted">Create and manage upcoming events. Event times display in your local timezone.</p>
         </div>
         <Button onClick={() => setAction({ kind: "create" })}><Plus size={19} aria-hidden="true" />Create event</Button>
       </header>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 
-const requiredText = z.string().trim().min(1);
+const requiredText = z.string().trim().min(1).refine((value) => !value.includes("\0"), { error: "Text must not contain NUL characters." });
 const eventDateTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
 const eventPrice = z.string().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/, {

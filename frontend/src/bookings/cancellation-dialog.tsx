@@ -16,6 +16,7 @@ export function CancellationDialog({ booking, blocked, refreshing, onClose, onCa
   const { authenticatedRequest } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [unknown, setUnknown] = useState(false);
   const attempt = useRef<AbortController | null>(null);
 
   useEffect(() => () => attempt.current?.abort(), []);
@@ -41,6 +42,7 @@ export function CancellationDialog({ booking, blocked, refreshing, onClose, onCa
       if (!controller.signal.aborted) onCancelled(cancelled);
     } catch (error) {
       if (!controller.signal.aborted) {
+        setUnknown(error instanceof ApiError && error.outcomeUnknown);
         setError(error instanceof ApiError ? error.message : "Cancellation could not be completed. Try again.");
         if (error instanceof ApiError && (error.status === 409 || error.status === 404)) onConflict();
       }
@@ -50,14 +52,20 @@ export function CancellationDialog({ booking, blocked, refreshing, onClose, onCa
     }
   }
 
+  function close() {
+    if (unknown) onConflict();
+    onClose();
+  }
+
   return (
-    <Dialog title={`Cancel booking for ${booking.event.name}?`} onClose={onClose} canClose={!pending}>
+    <Dialog title={`Cancel booking for ${booking.event.name}?`} onClose={close} canClose={!pending}>
       <p className="cancellation-copy">Cancelling releases {ticketLabel(booking.ticketQuantity)}. The booking will stay in your history as cancelled.</p>
       <form onSubmit={submit} className="cancellation-form" aria-busy={pending}>
         {error ? <ErrorMessage>{error}</ErrorMessage> : blocked && <p className="muted">{blocked}</p>}
+        {unknown && <p className="muted">The cancellation outcome is unknown. Close and refresh to check its status.</p>}
         {refreshing && <Loading label="Refreshing bookings…" />}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" disabled={pending} onClick={onClose}>Keep booking</Button>
+          <Button variant="secondary" disabled={pending} onClick={close}>{unknown ? "Close and refresh" : "Keep booking"}</Button>
           <Button type="submit" disabled={pending || refreshing || Boolean(blocked)}>
             {pending ? "Cancelling…" : "Confirm cancellation"}
           </Button>

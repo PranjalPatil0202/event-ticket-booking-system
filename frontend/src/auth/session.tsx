@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { ApiError, request, type RequestOptions } from "../api/client";
+import { clearMutationIntents } from "../api/mutation-intent";
 import type { LoginResponse, Role } from "../api/contracts";
 
 interface Session extends LoginResponse {
@@ -79,10 +80,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   function start(response: LoginResponse) {
+    clearMutationIntents();
     setState({ session: { ...response, expiresAt: expiry(response) }, expired: false });
   }
 
   function signOut() {
+    clearMutationIntents();
     setState({ session: null, expired: false });
   }
 

@@ -71,7 +71,7 @@ export function EventFilters({ onApply }: { onApply: (query: string) => void }) 
               <Input name="dateFrom" label="From date" type="date" />
               <Input name="dateTo" label="To date" type="date" />
             </div>
-            <p id="filter-timezone" className="field-hint">Dates use UTC.</p>
+            <p id="filter-timezone" className="field-hint">Dates use UTC. Event times display in your local timezone.</p>
           </fieldset>
           <fieldset>
             <legend>Price range</legend>

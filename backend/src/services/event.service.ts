@@ -1,3 +1,6 @@
+import { StaleEventVersionError } from "../exceptions/stale-event-version.error.js";
+import { withMutationReceipt } from "../repositories/mutation-receipt.repository.js";
+import { serializeEvent } from "../serializers/event.serializer.js";
 import { DuplicateEventCodeError } from "../exceptions/duplicate-event-code.error.js";
 import { EventConflictError } from "../exceptions/event-conflict.error.js";
 import { confirmedQuantityFits, hasBookingHistory } from "../repositories/booking.repository.js";
@@ -23,9 +26,11 @@ function requireFutureStart(dateTime: Date) {
   if (dateTime.getTime() <= Date.now()) throw new InvalidEventDateError();
 }
 
-export function updateEvent(id: string, details: EventWriteInput) {
+export function updateEvent(id: string, details: EventWriteInput, expectedVersion?: string) {
   return withLockedEvent(id, async (transaction, event) => {
     if (!event) throw new EventNotFoundError();
+
+    if (expectedVersion !== undefined && event.updatedAt.toISOString() !== expectedVersion) throw new StaleEventVersionError();
 
     const { name, venue, category, eventCode, price, availableSeats, dateTime } = details;
     let changes: Partial<EventWriteInput> = details;
@@ -56,8 +61,9 @@ export function deleteEvent(id: string) {
   });
 }
 
-export function addEventSeats(id: string, seats: number) {
-  return withLockedEvent(id, async (transaction, event) => {
+export function addEventSeats(id: string, seats: number, userId: string, key?: string) {
+  const receipt = key ? { userId, key, operation: "add-seats" as const, fingerprint: id.toLowerCase() + ":" + seats } : undefined;
+  return withMutationReceipt(receipt, (existingTransaction) => withLockedEvent(id, async (transaction, event) => {
     if (!event) throw new EventNotFoundError();
     if (event.dateTime.getTime() <= Date.now()) throw new EventConflictError("Event has already started.");
 
@@ -70,6 +76,11 @@ export function addEventSeats(id: string, seats: number) {
     const updated = await incrementEventSeats(transaction, id, seats);
     if (!updated) throw new EventConflictError("Adding seats would exceed the inventory limit.");
 
-    return updated;
-  });
+    return {
+      ...serializeEvent(updated),
+      dateTime: updated.dateTime.toISOString(),
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }, existingTransaction));
 }
