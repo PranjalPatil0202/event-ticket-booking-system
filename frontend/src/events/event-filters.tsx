@@ -44,7 +44,12 @@ function filtersFrom(form: HTMLFormElement) {
   return query.toString();
 }
 
-export function EventFilters({ onApply }: { onApply: (query: string) => void }) {
+export function EventFilters({ onApply, onReset, initialCategory, initialName }: {
+  onApply: (query: string) => void;
+  onReset: () => void;
+  initialCategory?: string;
+  initialName?: string;
+}) {
   const [error, setError] = useState("");
 
   function apply(event: FormEvent<HTMLFormElement>) {
@@ -60,9 +65,10 @@ export function EventFilters({ onApply }: { onApply: (query: string) => void }) 
 
   return (
     <Card className="event-filters" aria-label="Find an event">
-      <form onSubmit={apply} onReset={() => { setError(""); onApply(""); }}>
+      <form onSubmit={apply} onReset={onReset}>
         <div className="event-filter-grid">
-          {textFields.map((field) => <Input key={field.name} {...field} type="search" />)}
+          {textFields.map((field) => <Input key={field.name} {...field} type="search"
+            defaultValue={field.name === "category" ? initialCategory : field.name === "name" ? initialName : undefined} />)}
         </div>
         <div className="event-filter-bounds">
           <fieldset aria-describedby="filter-timezone">

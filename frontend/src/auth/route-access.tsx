@@ -1,11 +1,11 @@
 import { Link, Navigate, Outlet } from "react-router-dom";
 import { buttonClass } from "../components/ui";
-import { dashboardPath, useSession } from "./session";
+import { dashboardPath, loginPath, useSession } from "./session";
 
 export function RequireSession({ admin = false }: { admin?: boolean }) {
-  const { session, expired } = useSession();
+  const { session, expired, loginRole } = useSession();
   if (!session) {
-    return <Navigate to="/login" replace state={expired ? undefined : { notice: "Sign in to continue." }} />;
+    return <Navigate to={loginPath(loginRole)} replace state={expired ? undefined : { notice: "Sign in to continue." }} />;
   }
   if (admin && session.user.role !== "ADMIN") {
     return (

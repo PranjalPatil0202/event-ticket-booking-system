@@ -1,5 +1,5 @@
 import { AlertCircle, LoaderCircle, X } from "lucide-react";
-import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ComponentProps, type KeyboardEventHandler, type ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "quiet";
 
@@ -11,15 +11,21 @@ export function Button({ variant, className = "", type = "button", ...props }: C
   return <button type={type} className={`${buttonClass(variant)} ${className}`} {...props} />;
 }
 
-export function Input({ label, error, ...props }: ComponentProps<"input"> & { label: string; error?: string }) {
+export function Input({ label, error, showRequired, visualPrefix, ...props }: ComponentProps<"input"> & {
+  label: string;
+  error?: string;
+  showRequired?: boolean;
+  visualPrefix?: ReactNode;
+}) {
   const id = useId();
   const inputId = props.id ?? id;
   const descriptions = [props["aria-describedby"], error && `${inputId}-error`].filter(Boolean).join(" ");
+  const input = <input {...props} id={inputId} aria-invalid={error ? true : props["aria-invalid"]}
+    aria-describedby={descriptions || undefined} />;
   return (
     <div className="field">
-      <label htmlFor={inputId}>{label}</label>
-      <input {...props} id={inputId} aria-invalid={error ? true : props["aria-invalid"]}
-        aria-describedby={descriptions || undefined} />
+      <label htmlFor={inputId}>{label}{showRequired && <span className="required-marker" aria-hidden="true" />}</label>
+      {visualPrefix ? <div className="field-prefix"><span aria-hidden="true">{visualPrefix}</span>{input}</div> : input}
       {error && <p className="field-error" id={`${inputId}-error`}>{error}</p>}
     </div>
   );
@@ -53,16 +59,26 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
   return <p className="feedback feedback--error" role="alert"><AlertCircle size={16} aria-hidden="true" />{children}</p>;
 }
 
-export function Dialog({ title, onClose, canClose = true, children, className = "" }: { title: string; onClose: () => void; canClose?: boolean; children: ReactNode; className?: string }) {
+export function Dialog({ title, onClose, canClose = true, children, className = "", onKeyDown }: {
+  title: string;
+  onClose: () => void;
+  canClose?: boolean;
+  children: ReactNode;
+  className?: string;
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
   useEffect(() => {
-    if (ref.current && !ref.current.open) ref.current.showModal();
+    if (ref.current && !ref.current.open) {
+      ref.current.showModal();
+      ref.current.querySelector("button")?.focus();
+    }
   }, []);
 
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={(event) => { if (!canClose) event.preventDefault(); }} className={`dialog ${className}`}>
+    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onKeyDown={onKeyDown} onCancel={(event) => { if (!canClose) event.preventDefault(); }} className={`dialog ${className}`}>
       <header className="flex items-center justify-between gap-4">
         <h2 id={titleId}>{title}</h2>
         <form method="dialog">

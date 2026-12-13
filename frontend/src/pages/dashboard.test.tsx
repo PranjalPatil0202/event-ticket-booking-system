@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../app";
 import type { Event, Role } from "../api/contracts";
@@ -57,10 +57,12 @@ afterEach(() => {
 });
 
 async function signIn() {
-  render(<MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter>);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/login"] });
+  render(<RouterProvider router={router} />);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test-password" } });
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  return router;
 }
 
 async function viewBooking() {
@@ -147,9 +149,9 @@ it("disables sold-out and already-started events", async () => {
 
 it("gives ADMIN accounts the same user booking access", async () => {
   role = "ADMIN";
-  await signIn();
+  const router = await signIn();
   expect(await screen.findByRole("heading", { name: "Admin dashboard" })).toBeVisible();
-  await userEvent.click(screen.getByRole("link", { name: "Discover" }));
+  await act(async () => { await router.navigate("/dashboard"); });
   expect(await screen.findByRole("button", { name: "Book tickets for Night Sessions" })).toBeEnabled();
 });
 
@@ -219,4 +221,51 @@ it("reuses one idempotency key when manually retrying an ambiguous booking respo
   const keys = requests.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
   expect(keys[0]).toBeTruthy();
   expect(keys).toEqual([keys[0], keys[0]]);
+});
+
+it("opens event details from the current catalogue, then books through the existing flow", async () => {
+  await signIn();
+  await userEvent.click(await screen.findByRole("link", { name: "View details for Night Sessions" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Night Sessions" })).toBeVisible();
+  expect(screen.getByText("NIGHT-01")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Book tickets for Night Sessions" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Book Night Sessions" }));
+  await userEvent.click(dialog.getByRole("button", { name: "Add a ticket" }));
+  expect(dialog.getByLabelText("Ticket quantity")).toHaveValue("2");
+  expect(dialog.getByLabelText("Estimated total")).toHaveTextContent("0.20");
+});
+
+it("opens a booking receipt with the persisted total and a way to view My bookings", async () => {
+  book = async () => Response.json({
+    id, ticketQuantity: 1, totalPrice: "0.15", bookedAt: "2026-12-01T10:00:00.000Z", status: "CONFIRMED",
+  }, { status: 201 });
+  const dialog = within(await viewBooking());
+  await userEvent.click(dialog.getByRole("button", { name: "Confirm booking" }));
+  await userEvent.click(await screen.findByRole("button", { name: "View booking confirmation" }));
+  const receipt = within(screen.getByRole("dialog", { name: "Booking confirmed" }));
+  expect(receipt.getByText("0.15")).toBeVisible();
+  expect(receipt.getByRole("link", { name: "View my bookings" })).toHaveAttribute("href", "/bookings");
+});
+
+it("applies a category shortcut using the existing search API", async () => {
+  await signIn();
+  await userEvent.click(await screen.findByRole("button", { name: "Browse Music events" }));
+  const [url] = calls("/api/events/search?")[0];
+  expect(new URL(String(url), "https://example.invalid").searchParams.get("category")).toBe("Music");
+  expect(screen.getByLabelText("Category")).toHaveValue("Music");
+});
+
+it("uses the portal search to open Explore with a real name filter", async () => {
+  await signIn();
+  await screen.findByRole("heading", { name: "Discover events", level: 1 });
+  const search = screen.getByRole("searchbox", { name: "Search events" });
+  await userEvent.type(search, " Night Sessions ");
+  await userEvent.click(screen.getByRole("button", { name: "Submit event search" }));
+  expect(await screen.findByRole("heading", { name: "Explore events", level: 1 })).toBeVisible();
+  expect(screen.getByLabelText("Event name")).toHaveValue("Night Sessions");
+  await waitFor(() => expect(calls("/api/events/search?")).toHaveLength(1));
+  const [url] = calls("/api/events/search?")[0];
+  expect(new URL(String(url), "https://example.invalid").searchParams.get("name")).toBe("Night Sessions");
+  await userEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  await waitFor(() => expect(screen.getByLabelText("Event name")).toHaveValue(""));
 });

@@ -1,11 +1,13 @@
+import { ArrowRight, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, type RequestOptions } from "../api/client";
 import { beginIntent, finishIntent, pendingIntent } from "../api/mutation-intent";
 import type { Event } from "../api/contracts";
 import { useSession } from "../auth/session";
-import { Button, Dialog, ErrorMessage, Input } from "../components/ui";
-import { seatLabel } from "../events/event-format";
-import { EventFields, parseEventForm, parseSeats, type EventFieldErrors } from "./event-form";
+import { Button, Card, Dialog, ErrorMessage, Input } from "../components/ui";
+import { browserTimezone, formatDateTime, seatLabel } from "../events/event-format";
+import { EventFields, parseEventForm, parseLocalStart, parseSeats, type EventFieldErrors } from "./event-form";
+import { readEventDraft, readEventDraftValues, removeEventDraft, saveEventDraft } from "./event-drafts";
 
 export type EventAction = { kind: "create" } | { kind: "edit" | "delete" | "seats"; event: Event };
 
@@ -24,9 +26,10 @@ function actionTitle(action: EventAction) {
   return `Add seats to ${action.event.name}`;
 }
 
-export function EventActionDialog({ action, started, onClose, onSuccess, onRefresh }: {
+export function EventActionDialog({ action, started, onClose, onSuccess, onRefresh, inline = false }: {
   action: EventAction;
   started: boolean;
+  inline?: boolean;
   onClose: () => void;
   onSuccess: (message: string, name: string) => void;
   onRefresh: () => void;
@@ -39,10 +42,18 @@ export function EventActionDialog({ action, started, onClose, onSuccess, onRefre
   const [pending, setPending] = useState(false);
   const { kind } = action;
   const event = kind === "create" ? undefined : action.event;
+  const owner = session?.user.id;
+  const draftScope = kind === "create" ? "create" : kind === "edit" ? `edit:${action.event.id}` : undefined;
+  const [draft] = useState(() => owner && draftScope ? readEventDraft(owner, draftScope) : undefined);
+  const version = draft?.version ?? event?.updatedAt;
+  const originalStart = draft?.startInstant ?? event?.dateTime;
+  const staleDraft = kind === "edit" && Boolean(draft) && version !== event?.updatedAt;
   const label = labels[kind];
   const scope = session?.user.id + ":add-seats:" + event?.id;
   const [retrySeats, setRetrySeats] = useState(() => kind === "seats" ? pendingIntent(scope)?.quantity : undefined);
   const [blocked, setBlocked] = useState(false);
+  const [seatInput, setSeatInput] = useState(() => retrySeats === undefined ? "" : String(retrySeats));
+  const seatQuantity = retrySeats ?? parseSeats(seatInput, 1);
 
   useEffect(() => () => attempt.current?.abort(), []);
 
@@ -50,9 +61,30 @@ export function EventActionDialog({ action, started, onClose, onSuccess, onRefre
     if (Object.keys(errors).length) formRef.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
   }, [errors]);
 
+  function saveDraft(form: HTMLFormElement, category?: string) {
+    if (!owner || !draftScope) return;
+    const values = readEventDraftValues(new FormData(form));
+    if (category !== undefined) values.category = category;
+    saveEventDraft(owner, draftScope, {
+      values,
+      version,
+      timeZone: browserTimezone(),
+      startInstant: parseLocalStart(values.dateTime, originalStart)?.toISOString(),
+    });
+  }
+
+  function clearDraft() {
+    if (owner && draftScope) removeEventDraft(owner, draftScope);
+  }
+
+  function cancelAction() {
+    clearDraft();
+    onClose();
+  }
+
   async function submit(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault();
-    if (attempt.current || blocked || (started && retrySeats === undefined)) return;
+    if (attempt.current || blocked || staleDraft || (started && retrySeats === undefined)) return;
     if (retrySeats === undefined && event && Date.parse(event.dateTime) <= Date.now()) {
       setError("Event has already started.");
       return;
@@ -79,14 +111,14 @@ export function EventActionDialog({ action, started, onClose, onSuccess, onRefre
       receipt = { key: beginIntent(scope, seats), seats };
       options.headers = { "Idempotency-Key": receipt.key };
     } else {
-      const { data, errors } = parseEventForm(form);
+      const { data, errors } = parseEventForm(form, originalStart);
       if (!data) {
         setErrors(errors);
         return;
       }
       options.method = kind === "edit" ? "PUT" : "POST";
       options.json = data;
-      if (kind === "edit" && event) options.headers = { "If-Match": JSON.stringify(event.updatedAt) };
+      if (kind === "edit" && version) options.headers = { "If-Match": JSON.stringify(version) };
     }
 
     const controller = new AbortController();
@@ -95,7 +127,10 @@ export function EventActionDialog({ action, started, onClose, onSuccess, onRefre
     try {
       const result = await authenticatedRequest<Event | undefined>(path, { ...options, signal: controller.signal });
       if (receipt) finishIntent(scope, receipt.key);
-      if (!controller.signal.aborted) onSuccess(label.success, result?.name ?? event?.name ?? "Event");
+      if (!controller.signal.aborted) {
+        clearDraft();
+        onSuccess(label.success, result?.name ?? event?.name ?? "Event");
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         const uncertain = error instanceof ApiError && error.outcomeUnknown;
@@ -115,29 +150,59 @@ export function EventActionDialog({ action, started, onClose, onSuccess, onRefre
     }
   }
 
-  return (
-    <Dialog title={actionTitle(action)} onClose={onClose} canClose={!pending}
-      className={kind === "edit" || kind === "create" ? "admin-edit-dialog" : undefined}>
-      <form ref={formRef} className="admin-event-form" onSubmit={submit} noValidate aria-busy={pending}>
+  const form = (
+      <form ref={formRef} className="admin-event-form" onSubmit={submit} noValidate aria-busy={pending}
+        onChange={draftScope ? (change) => saveDraft(change.currentTarget) : undefined}>
         {error && <ErrorMessage>{error}</ErrorMessage>}
+        {staleDraft && <ErrorMessage>The event changed since this draft was saved. Copy any values you want to keep, then cancel and reopen the event.</ErrorMessage>}
         {blocked && error === "This event changed since you opened it." && <p className="muted">The list has been refreshed. Close this form and reopen the event to review the current values.</p>}
         {error === protectedFields && <p className="muted">Keep the event code, start time, ticket price and available seats at their current values.</p>}
         {started && error !== "Event has already started." && <p className="muted">Event has already started.</p>}
         <fieldset disabled={pending || started || blocked || retrySeats !== undefined} className="grid gap-3">
-          {(kind === "create" || kind === "edit") && <EventFields event={event} errors={errors} />}
-          {kind === "delete" && <p className="muted">Deleting this event removes it from upcoming listings. Events with booking history cannot be deleted.</p>}
+          {(kind === "create" || kind === "edit") && <EventFields event={event} errors={errors} draft={draft}
+            onCategorySelect={(category) => { if (formRef.current) saveDraft(formRef.current, category); }} />}
+          {kind === "delete" && <>
+            <p className="cancellation-copy"><Trash2 aria-hidden="true" size={20} />
+              <span>Deleting this event removes it from upcoming listings. Events with booking history cannot be deleted.</span>
+            </p>
+            <dl className="delete-event-summary">
+              <div><dt>Event code</dt><dd>{action.event.eventCode}</dd></div>
+              <div><dt>Local date and time</dt><dd>{formatDateTime(action.event.dateTime)}</dd></div>
+              <div><dt>Seats available</dt><dd>{action.event.availableSeats}</dd></div>
+            </dl>
+          </>}
           {kind === "seats" && <>
             <p className="muted">{seatLabel(action.event.availableSeats)}</p>
-            <Input name="seats" label="Seats to add" inputMode="numeric" defaultValue={retrySeats} error={errors.seats} required />
+            <Input name="seats" label="Seats to add" inputMode="numeric" value={seatInput}
+              onChange={(event) => setSeatInput(event.target.value)} error={errors.seats} required />
+            <div className="seat-presets" role="group" aria-label="Seat presets">
+              {[25, 50, 100].map((preset) => <Button key={preset} variant="secondary"
+                onClick={() => setSeatInput(String(preset))}>+{preset}</Button>)}
+            </div>
+            <div className="inventory-preview">
+              <div><span>Seats now</span><strong>{action.event.availableSeats.toLocaleString()}</strong></div>
+              <ArrowRight size={20} aria-hidden="true" />
+              <div><span>After update</span><output aria-label="Seats after update">
+                {seatQuantity === null ? "—" : (BigInt(action.event.availableSeats) + BigInt(seatQuantity)).toLocaleString()}
+              </output></div>
+            </div>
           </>}
         </fieldset>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
-          <Button type="submit" disabled={pending || blocked || (started && retrySeats === undefined)} className={kind === "delete" ? "admin-danger" : undefined}>
+        <div className="dialog-actions">
+          <Button variant="secondary" onClick={cancelAction} disabled={pending}>Cancel</Button>
+          <Button type="submit" disabled={pending || blocked || staleDraft || (started && retrySeats === undefined)} className={kind === "delete" ? "admin-danger" : undefined}>
             {pending ? label.busy : label.submit}
           </Button>
         </div>
       </form>
+  );
+
+  if (inline) return <Card className="admin-inline-form">{form}</Card>;
+
+  return (
+    <Dialog title={actionTitle(action)} onClose={cancelAction} canClose={!pending}
+      className={kind === "edit" || kind === "create" ? "admin-edit-dialog" : undefined}>
+      {form}
     </Dialog>
   );
 }

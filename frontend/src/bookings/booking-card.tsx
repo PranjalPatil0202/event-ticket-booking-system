@@ -4,6 +4,7 @@ import type { PersonalBooking } from "../api/contracts";
 import { Button } from "../components/ui";
 import { formatDateTime, formatPrice } from "../events/event-format";
 import { ticketLabel } from "./cancellation";
+import { EventCover } from "../events/event-cover";
 
 export function BookingCard({ booking, blocked, onCancel }: {
   booking: PersonalBooking;
@@ -16,6 +17,7 @@ export function BookingCard({ booking, blocked, onCancel }: {
 
   return (
     <article className="card booking-history-card" aria-labelledby={titleId}>
+      <EventCover category={event.category} className="booking-cover" />
       <header className="booking-card-heading">
         <span className="event-category">{event.category}</span>
         <span className={`booking-status booking-status--${status.toLowerCase()}`}>
@@ -28,7 +30,7 @@ export function BookingCard({ booking, blocked, onCancel }: {
         <div><dt>Event date</dt><dd><time dateTime={event.dateTime}>{formatDateTime(event.dateTime)}</time></dd></div>
         <div><dt>Booked on</dt><dd><time dateTime={booking.bookedAt}>{formatDateTime(booking.bookedAt)}</time></dd></div>
         <div><dt>Quantity</dt><dd>{ticketLabel(booking.ticketQuantity)}</dd></div>
-        <div><dt>Original total</dt><dd>{formatPrice(booking.totalPrice)}</dd></div>
+        <div><dt>Original total</dt><dd className="event-price">{formatPrice(booking.totalPrice)}</dd></div>
       </dl>
       <footer className="booking-card-footer">
         <Button variant="secondary" disabled={Boolean(blocked)} aria-describedby={blocked ? reasonId : undefined}

@@ -1,3 +1,4 @@
+import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { beginIntent, finishIntent, pendingIntent } from "../api/mutation-intent";
@@ -5,6 +6,7 @@ import type { Booking, Event } from "../api/contracts";
 import { useSession } from "../auth/session";
 import { Button, Dialog, ErrorMessage, Input, Loading } from "../components/ui";
 import { formatDateTime, formatPrice, seatLabel } from "./event-format";
+import { EventCover } from "./event-cover";
 
 function ticketCount(value: string) {
   const quantity = Number(value);
@@ -81,21 +83,33 @@ export function BookingDialog({
 
   return (
     <Dialog title={`Book ${event.name}`} onClose={onClose} canClose={!pending}>
-      <p className="booking-meta">{event.venue} · {formatDateTime(event.dateTime)}</p>
+      <div className="dialog-event-summary">
+        <EventCover category={event.category} />
+        <div><strong>{event.name}</strong><p className="booking-meta">{event.venue} · {formatDateTime(event.dateTime)}</p></div>
+      </div>
       <dl className="booking-summary">
-        <div><dt>Price per ticket</dt><dd>{formatPrice(event.price)}</dd></div>
+        <div><dt>Price per ticket</dt><dd className="event-price">{formatPrice(event.price)}</dd></div>
         <div><dt>Availability</dt><dd>{refreshing ? "Checking seats…" : started ? "Event started" : availabilityUnknown ? "Unavailable" : seatLabel(event.availableSeats)}</dd></div>
       </dl>
       <form onSubmit={submit} className="booking-form" noValidate aria-busy={pending}>
-        <Input label="Ticket quantity" name="tickets" inputMode="numeric" value={value}
-          disabled={pending || disabled || unknown} onChange={(change) => { setValue(change.target.value); setError(""); }} />
+        <div className="quantity-stepper">
+          <Button variant="secondary" aria-label="Remove a ticket" disabled={pending || disabled || unknown || quantity === null || quantity <= 1}
+            onClick={() => { if (quantity !== null) setValue(String(quantity - 1)); setError(""); }}><Minus size={18} aria-hidden="true" /></Button>
+          <Input label="Ticket quantity" name="tickets" inputMode="numeric" value={value}
+            disabled={pending || disabled || unknown} onChange={(change) => { setValue(change.target.value); setError(""); }} />
+          <Button variant="secondary" aria-label="Add a ticket" disabled={pending || disabled || unknown || quantity === null || quantity >= event.availableSeats}
+            onClick={() => { if (quantity !== null) setValue(String(quantity + 1)); setError(""); }}><Plus size={18} aria-hidden="true" /></Button>
+        </div>
         <div className="booking-total">
           <span>Estimated total</span>
-          <output aria-label="Estimated total">{quantity === null ? "—" : formatPrice(event.price, quantity)}</output>
+          <output className={quantity === null ? undefined : "event-price"} aria-label="Estimated total">{quantity === null ? "—" : formatPrice(event.price, quantity)}</output>
         </div>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {refreshing && <Loading label="Refreshing availability…" />}
-        <Button type="submit" disabled={pending || disabled}>{pending ? "Booking…" : "Confirm booking"}</Button>
+        <div className="dialog-actions">
+          <Button variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={pending || disabled}>{pending ? "Booking…" : "Confirm booking"}</Button>
+        </div>
       </form>
     </Dialog>
   );

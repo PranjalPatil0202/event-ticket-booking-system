@@ -5,9 +5,9 @@ import { useSession } from "../auth/session";
 
 const emptyEvents: Event[] = [];
 
-export function useEvents() {
+export function useEvents(initialQuery = "") {
   const { authenticatedRequest } = useSession();
-  const [selection, setSelection] = useState({ query: "" });
+  const [selection, setSelection] = useState({ query: initialQuery });
   const [result, setResult] = useState<{ selection: typeof selection; events: Event[]; error?: string }>();
 
   useEffect(() => {

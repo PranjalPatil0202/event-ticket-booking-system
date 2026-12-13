@@ -425,3 +425,12 @@ Startup validation runs in separate Node processes outside Vitest's coverage ins
 - Admin edits send the event timestamp from the loaded representation as a quoted `If-Match` value. PostgreSQL advances `updatedAt` monotonically, including writes within one clock tick. A stale value returns `412` and the dashboard refreshes the list. Older clients can still submit without the header.
 - Booking and add-seats accept an optional `Idempotency-Key` of up to 128 ASCII letters, digits, hyphens or underscores. The same authenticated user, operation, key and payload receive the original success status and body. Reusing the key for another payload returns `409`. The key receipt and the mutation commit together. Receipts are retained with the user's account.
 - The browser times out requests after 10 seconds. It distinguishes an unconfirmed mutation outcome from a server rejection and never retries a write automatically. It retains unresolved booking and seat-increase keys in memory for the active sign-in session. Check server state before retrying after a reload or logout.
+
+
+### Eventora browser sessions and event drafts
+
+Eventora saves the signed-in user's JWT, ID, name, email and role in `sessionStorage` so a refresh can restore the session in the same tab. The token keeps its original one-hour expiration. Logout, expiry and a protected API response of `401` clear the saved session and event drafts. Passwords and sign-in or registration fields stay out of browser storage.
+
+Scripts running on Eventora's origin can read `sessionStorage`, so an XSS flaw could expose a token or a draft. Tab-scoped storage limits ordinary persistence compared with `localStorage`. The backend still verifies the JWT and authorizes every protected request. [MDN on sessionStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage) · [OWASP HTML5 Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage)
+
+Create Event and each event's Edit form have separate drafts scoped to the signed-in user. Refresh restores the form fields without submitting them. Acknowledged success or explicit cancellation clears that draft. Validation failures and API errors keep it available. An edit draft keeps the original event version. If the event changed, Eventora blocks saving the restored draft and asks the admin to reopen the current event. The backend's `If-Match` check still protects against updates made after the form opens. When browser storage is unavailable, the current page remains usable.

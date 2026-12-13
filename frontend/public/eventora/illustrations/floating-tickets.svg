@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Event illustration" viewBox="0 0 520 470" font-family="'Plus Jakarta Sans', system-ui, sans-serif" width="520" height="470">
+<circle cx="300" cy="210" r="175" fill="#5C1D0E"></circle>
+<path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(58 52) scale(0.9)" fill="#FED7AA" opacity="1"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(96 96) scale(0.4)" fill="#FDBA74" opacity="0.9"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(492 120) scale(0.6)" fill="#FFF7ED" opacity="0.9"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(28 300) scale(0.5)" fill="#FDBA74" opacity="0.8"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(494 360) scale(1.0)" fill="#EA580C" opacity="1"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(460 410) scale(0.35)" fill="#FED7AA" opacity="1"></path><path d="M0 -26 C3 -9 9 -3 26 0 C9 3 3 9 0 26 C-3 9 -9 3 -26 0 C-9 -3 -3 -9 0 -26 Z" transform="translate(300 452) scale(0.45)" fill="#FED7AA" opacity="0.7"></path><g fill="#FED7AA"><circle cx="150" cy="30" r="2.5"></circle><circle cx="430" cy="44" r="2"></circle><circle cx="18" cy="190" r="2"></circle><circle cx="512" cy="250" r="2.5"></circle></g><g transform="translate(120 40) rotate(-11 170 70)">
+<rect width="340" height="140" rx="14" fill="#FED7AA"></rect>
+<circle cx="250" cy="0" r="10" fill="#45140A"></circle><circle cx="250" cy="140" r="10" fill="#45140A"></circle>
+<line x1="250" y1="14" x2="250" y2="126" stroke="#45140A" stroke-width="2" stroke-dasharray="4 5" opacity="0.5"></line>
+<text x="22" y="34" font-size="12" font-weight="600" fill="#7C2D12">Conference · Sample</text>
+<text x="22" y="62" font-size="20" font-weight="800" fill="#45140A">Design Summit 2027</text>
+<text x="22" y="88" font-size="13" fill="#7C2D12">KTPO, Bengaluru</text>
+<text x="22" y="108" font-size="13" fill="#7C2D12">Fri, 16 Jan · 10:00 AM</text>
+<text x="22" y="128" font-size="13" font-weight="700" fill="#45140A">1 ticket · ₹2,500</text>
+<rect x="262" y="30" width="2" height="80" fill="#45140A" opacity="0.8"></rect><rect x="267" y="34" width="3" height="72" fill="#45140A" opacity="0.8"></rect><rect x="272" y="38" width="2" height="64" fill="#45140A" opacity="0.8"></rect><rect x="277" y="30" width="3" height="80" fill="#45140A" opacity="0.8"></rect><rect x="282" y="34" width="2" height="72" fill="#45140A" opacity="0.8"></rect><rect x="287" y="38" width="3" height="64" fill="#45140A" opacity="0.8"></rect><rect x="292" y="30" width="2" height="80" fill="#45140A" opacity="0.8"></rect><rect x="297" y="34" width="3" height="72" fill="#45140A" opacity="0.8"></rect><rect x="302" y="38" width="2" height="64" fill="#45140A" opacity="0.8"></rect><rect x="307" y="30" width="3" height="80" fill="#45140A" opacity="0.8"></rect><rect x="312" y="34" width="2" height="72" fill="#45140A" opacity="0.8"></rect><rect x="317" y="38" width="3" height="64" fill="#45140A" opacity="0.8"></rect>
+</g><g transform="translate(40 170) rotate(7 170 70)">
+<rect width="340" height="140" rx="14" fill="#C2410C"></rect>
+<circle cx="250" cy="0" r="10" fill="#45140A"></circle><circle cx="250" cy="140" r="10" fill="#45140A"></circle>
+<line x1="250" y1="14" x2="250" y2="126" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="4 5" opacity="0.5"></line>
+<text x="22" y="34" font-size="12" font-weight="600" fill="#FFEDD5">Sports · Sample</text>
+<text x="22" y="62" font-size="20" font-weight="800" fill="#FFFFFF">T20 Night Final</text>
+<text x="22" y="88" font-size="13" fill="#FFEDD5">Wankhede Stadium, Mumbai</text>
+<text x="22" y="108" font-size="13" fill="#FFEDD5">Sun, 25 Jan · 7:30 PM</text>
+<text x="22" y="128" font-size="13" font-weight="700" fill="#FFFFFF">4 tickets · ₹3,600</text>
+<rect x="262" y="30" width="2" height="80" fill="#FFFFFF" opacity="0.8"></rect><rect x="267" y="34" width="3" height="72" fill="#FFFFFF" opacity="0.8"></rect><rect x="272" y="38" width="2" height="64" fill="#FFFFFF" opacity="0.8"></rect><rect x="277" y="30" width="3" height="80" fill="#FFFFFF" opacity="0.8"></rect><rect x="282" y="34" width="2" height="72" fill="#FFFFFF" opacity="0.8"></rect><rect x="287" y="38" width="3" height="64" fill="#FFFFFF" opacity="0.8"></rect><rect x="292" y="30" width="2" height="80" fill="#FFFFFF" opacity="0.8"></rect><rect x="297" y="34" width="3" height="72" fill="#FFFFFF" opacity="0.8"></rect><rect x="302" y="38" width="2" height="64" fill="#FFFFFF" opacity="0.8"></rect><rect x="307" y="30" width="3" height="80" fill="#FFFFFF" opacity="0.8"></rect><rect x="312" y="34" width="2" height="72" fill="#FFFFFF" opacity="0.8"></rect><rect x="317" y="38" width="3" height="64" fill="#FFFFFF" opacity="0.8"></rect>
+</g><g transform="translate(110 300) rotate(-4 170 70)">
+<rect width="340" height="140" rx="14" fill="#FFF7ED"></rect>
+<circle cx="250" cy="0" r="10" fill="#45140A"></circle><circle cx="250" cy="140" r="10" fill="#45140A"></circle>
+<line x1="250" y1="14" x2="250" y2="126" stroke="#3B170C" stroke-width="2" stroke-dasharray="4 5" opacity="0.5"></line>
+<text x="22" y="34" font-size="12" font-weight="600" fill="#7D5C50">Theatre · Sample</text>
+<text x="22" y="62" font-size="20" font-weight="800" fill="#3B170C">Classical Nights</text>
+<text x="22" y="88" font-size="13" fill="#7D5C50">NCPA, Mumbai</text>
+<text x="22" y="108" font-size="13" fill="#7D5C50">Sat, 7 Feb · 6:30 PM</text>
+<text x="22" y="128" font-size="13" font-weight="700" fill="#3B170C">2 tickets · ₹1,800</text>
+<rect x="262" y="30" width="2" height="80" fill="#3B170C" opacity="0.8"></rect><rect x="267" y="34" width="3" height="72" fill="#3B170C" opacity="0.8"></rect><rect x="272" y="38" width="2" height="64" fill="#3B170C" opacity="0.8"></rect><rect x="277" y="30" width="3" height="80" fill="#3B170C" opacity="0.8"></rect><rect x="282" y="34" width="2" height="72" fill="#3B170C" opacity="0.8"></rect><rect x="287" y="38" width="3" height="64" fill="#3B170C" opacity="0.8"></rect><rect x="292" y="30" width="2" height="80" fill="#3B170C" opacity="0.8"></rect><rect x="297" y="34" width="3" height="72" fill="#3B170C" opacity="0.8"></rect><rect x="302" y="38" width="2" height="64" fill="#3B170C" opacity="0.8"></rect><rect x="307" y="30" width="3" height="80" fill="#3B170C" opacity="0.8"></rect><rect x="312" y="34" width="2" height="72" fill="#3B170C" opacity="0.8"></rect><rect x="317" y="38" width="3" height="64" fill="#3B170C" opacity="0.8"></rect>
+</g>
+</svg>

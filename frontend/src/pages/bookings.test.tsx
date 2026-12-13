@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PersonalBooking, Role } from "../api/contracts";
 import { App } from "../app";
@@ -63,12 +63,17 @@ afterEach(() => {
 });
 
 async function openBookings() {
-  render(<MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter>);
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: ["/login"] });
+  render(<RouterProvider router={router} />);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test-password" } });
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await screen.findByRole("heading", { level: 1, name: role === "ADMIN" ? "Admin dashboard" : "Discover events" });
-  await userEvent.click(screen.getByRole("link", { name: "My bookings" }));
+  if (role === "ADMIN") {
+    await act(async () => { await router.navigate("/bookings"); });
+  } else {
+    await userEvent.click(screen.getByRole("link", { name: "My bookings" }));
+  }
 }
 
 async function openConfirmation() {
@@ -204,4 +209,18 @@ it("ends the session when the cancellation endpoint rejects the token", async ()
   await userEvent.click(modal.getByRole("button", { name: "Confirm cancellation" }));
   expect(await screen.findByText("Your session expired. Sign in again.")).toBeVisible();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("filters booking history by status without retrieving it again", async () => {
+  history = async () => Response.json([
+    booking,
+    otherHistory("Cancelled matinee", "CANCELLED", "2000-01-02T18:00:00.000Z", userId),
+  ]);
+  await openBookings();
+  await screen.findByRole("article", { name: "Night Sessions" });
+  const before = historyCalls().length;
+  await userEvent.click(screen.getByRole("button", { name: "Cancelled (1)" }));
+  expect(screen.getByRole("article", { name: "Cancelled matinee" })).toBeVisible();
+  expect(screen.queryByRole("article", { name: "Night Sessions" })).not.toBeInTheDocument();
+  expect(historyCalls()).toHaveLength(before);
 });

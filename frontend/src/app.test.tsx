@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -122,14 +122,19 @@ it("shows the duplicate email error on the registration form", async () => {
 it.each([
   ["USER", "Discover events"],
   ["ADMIN", "Admin dashboard"],
-] as const)("redirects a signed-in %s to the correct dashboard", async (role, heading) => {
+] as const)("restores a signed-in %s and the correct dashboard after refresh", async (role, heading) => {
   stubAuth("login", async () => loginResponse(role));
-  open("/login");
+  const page = open("/login");
   await signIn();
   expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeVisible();
   expect(JSON.parse(String(authCalls()[0][1]?.body))).toEqual({ email, password });
   expect(localStorage.length).toBe(0);
-  expect(sessionStorage.length).toBe(0);
+  expect(Object.values(sessionStorage).join(" ")).not.toContain(password);
+  page.unmount();
+  open(role === "ADMIN" ? "/admin" : "/dashboard");
+  expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeVisible();
+  expect(authCalls()).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Account details" })).toHaveTextContent("Example Attendee");
 });
 
 it("lets a signed-in USER navigate to My bookings and denies the admin route", async () => {
@@ -143,27 +148,32 @@ it("lets a signed-in USER navigate to My bookings and denies the admin route", a
   expect(screen.getByRole("heading", { name: "Access denied", level: 1 })).toBeVisible();
 });
 
-it("clears the session on logout and protects the dashboard again", async () => {
+it("clears the ADMIN session on logout and protects the dashboard again", async () => {
   stubAuth("login", async () => loginResponse("ADMIN"));
   open("/login");
   await signIn();
   await screen.findByRole("heading", { name: "Admin dashboard", level: 1 });
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-  expect(screen.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Admin sign in", level: 1 })).toBeVisible();
   await userEvent.click(screen.getByRole("link", { name: "Admin dashboard" }));
   expect(screen.getByText("Sign in to continue.")).toBeVisible();
+  expect(sessionStorage.length).toBe(0);
 });
 
-it("ends the session when the token expires while the app is open", async () => {
+it.each([
+  ["USER", "Discover events", "Sign in"],
+  ["ADMIN", "Admin dashboard", "Admin sign in"],
+] as const)("returns %s to its portal when the open session expires", async (role, dashboard, loginHeading) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  stubAuth("login", async () => loginResponse("USER", exp));
+  stubAuth("login", async () => loginResponse(role, exp));
   open("/login");
   await signIn();
-  await screen.findByRole("heading", { name: "Discover events", level: 1 });
+  await screen.findByRole("heading", { name: dashboard, level: 1 });
   vi.setSystemTime(exp * 1000);
   act(() => window.dispatchEvent(new Event("focus")));
-  expect(await screen.findByText("Your session expired. Sign in again.")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: loginHeading, level: 1 })).toBeVisible();
+  expect(screen.getByText("Your session expired. Sign in again.")).toBeVisible();
 });
 
 it.each([
@@ -199,4 +209,181 @@ it("gives unknown URLs a way back to events", () => {
   open("/missing");
   expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Back to events" })).toHaveAttribute("href", "/dashboard");
+});
+
+
+it("opens the Eventora welcome screen with distinct attendee and admin sign-in destinations", async () => {
+  open("/");
+  expect(screen.getByRole("heading", { name: "How would you like to continue?", level: 1 })).toBeVisible();
+  expect(screen.getByRole("link", { name: /attendee login/i })).toHaveAttribute("href", "/login");
+  await userEvent.click(screen.getByRole("link", { name: /admin login/i }));
+  expect(screen.getByRole("heading", { name: "Admin sign in", level: 1 })).toBeVisible();
+});
+
+it("uses the same login API and the persisted role from the admin sign-in screen", async () => {
+  stubAuth("login", async () => loginResponse("ADMIN"));
+  open("/admin/login");
+  await signIn();
+  expect(await screen.findByRole("heading", { name: "Admin dashboard", level: 1 })).toBeVisible();
+  expect(authCalls()).toHaveLength(1);
+  expect(authCalls()[0][0]).toBe("/api/auth/login");
+  expect(screen.getByRole("link", { name: "Manage events" })).toHaveAttribute("href", "/admin/events");
+  expect(screen.getByRole("link", { name: "Manage seats" })).toHaveAttribute("href", "/admin/seats");
+});
+
+it("can reveal and hide the typed password without changing it", async () => {
+  open("/login");
+  fill("Password", password);
+  const input = screen.getByLabelText("Password", { exact: true });
+  expect(input).toHaveAttribute("type", "password");
+  await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(input).toHaveAttribute("type", "text");
+  expect(input).toHaveValue(password);
+  await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(input).toHaveAttribute("type", "password");
+});
+
+it("opens and closes mobile navigation with the keyboard and restores focus", async () => {
+  stubAuth("login", async () => loginResponse("USER"));
+  open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: "Discover events", level: 1 });
+  const menu = screen.getByRole("button", { name: "Open navigation" });
+  menu.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Navigation" })).not.toBeInTheDocument();
+  expect(menu).toHaveFocus();
+});
+
+it("opens Explore and a read-only account for the authenticated user", async () => {
+  stubAuth("login", async () => loginResponse("USER"));
+  open("/login");
+  await signIn();
+  await userEvent.click(await screen.findByRole("link", { name: "Explore events" }));
+  expect(screen.getByRole("heading", { name: "Explore events", level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "My account" }));
+  expect(screen.getByRole("heading", { name: "My account", level: 1 })).toBeVisible();
+  expect(screen.getByRole("main")).toHaveTextContent("Example Attendee");
+  expect(screen.getByRole("main")).toHaveTextContent(email);
+  expect(screen.getByRole("main")).toHaveTextContent("Attendee");
+});
+
+it("routes an ADMIN to event management, event creation and seat management", async () => {
+  stubAuth("login", async () => loginResponse("ADMIN"));
+  open("/login");
+  await signIn();
+  await userEvent.click(await screen.findByRole("link", { name: "Manage events" }));
+  expect(screen.getByRole("heading", { name: "Manage events", level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Create event" }));
+  expect(screen.getByRole("heading", { name: "Create event", level: 1 })).toBeVisible();
+  expect(screen.getByLabelText("Event start (local time)")).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Manage seats" }));
+  expect(screen.getByRole("heading", { name: "Manage seats", level: 1 })).toBeVisible();
+});
+
+it.each([
+  ["ADMIN", "Admin dashboard", ["Admin dashboard", "Manage events", "Create event", "Manage seats", "My account"]],
+  ["USER", "Discover events", ["Discover", "Explore events", "My bookings", "My account"]],
+] as const)("shows the expected desktop sidebar for %s", async (role, heading, links) => {
+  stubAuth("login", async () => loginResponse(role));
+  open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: heading, level: 1 });
+
+  const sidebar = within(screen.getByRole("complementary"));
+  const menu = within(sidebar.getByRole("navigation", { name: "Main navigation" }));
+  expect(menu.getAllByRole("link").map((link) => link.textContent)).toEqual(links);
+  expect(sidebar.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
+it("clears a stored session that expired while the page was closed", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const exp = Math.floor(Date.now() / 1000) + 60;
+  stubAuth("login", async () => loginResponse("ADMIN", exp));
+  const page = open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: "Admin dashboard", level: 1 });
+  expect(sessionStorage.length).toBeGreaterThan(0);
+  page.unmount();
+  vi.setSystemTime(exp * 1000);
+
+  open("/admin");
+  expect(await screen.findByRole("heading", { name: "Admin sign in", level: 1 })).toBeVisible();
+  expect(screen.getByText("Your session expired. Sign in again.")).toBeVisible();
+  expect(sessionStorage.length).toBe(0);
+});
+
+it("discards corrupted stored authentication without granting route access", async () => {
+  stubAuth("login", async () => loginResponse("ADMIN"));
+  const page = open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: "Admin dashboard", level: 1 });
+  const sessionKey = sessionStorage.key(0);
+  expect(sessionKey).not.toBeNull();
+  page.unmount();
+  sessionStorage.setItem(sessionKey!, "{corrupted");
+
+  open("/admin");
+  expect(await screen.findByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+  expect(sessionStorage.getItem(sessionKey!)).toBeNull();
+});
+
+it("allows in-memory sign-in when browser tab storage is unavailable", async () => {
+  const storage = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("Storage disabled", "SecurityError");
+  });
+  try {
+    stubAuth("login", async () => loginResponse("USER"));
+    const page = open("/login");
+    await signIn();
+    await screen.findByRole("heading", { name: "Discover events", level: 1 });
+    page.unmount();
+    open("/dashboard");
+    expect(await screen.findByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
+  } finally {
+    storage.mockRestore();
+  }
+});
+
+it.each([
+  [/attendee login/i, "Sign in"],
+  [/admin login/i, "Admin sign in"],
+] as const)("opens %s from the welcome page and returns there", async (option, loginHeading) => {
+  open("/");
+  await userEvent.click(screen.getByRole("link", { name: option }));
+  expect(await screen.findByRole("heading", { name: loginHeading, level: 1 })).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "How would you like to continue?", level: 1 })).toBeVisible();
+});
+
+it.each([
+  ["USER", "Discover events", "Sign in"],
+  ["ADMIN", "Admin dashboard", "Admin sign in"],
+] as const)("sends %s to its portal when signing out from My account", async (role, dashboard, loginHeading) => {
+  stubAuth("login", async () => loginResponse(role));
+  open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: dashboard, level: 1 });
+  await userEvent.click(screen.getByRole("link", { name: "My account" }));
+  await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+  expect(await screen.findByRole("heading", { name: loginHeading, level: 1 })).toBeVisible();
+  expect(sessionStorage.length).toBe(0);
+});
+
+it.each([
+  ["USER", "Discover events", "/bookings", "My bookings"],
+  ["ADMIN", "Admin dashboard", "/admin/events/new", "Create event"],
+] as const)("retains the authorized %s page on refresh", async (role, dashboard, path, heading) => {
+  stubAuth("login", async () => loginResponse(role));
+  const page = open("/login");
+  await signIn();
+  await screen.findByRole("heading", { name: dashboard, level: 1 });
+  await userEvent.click(screen.getByRole("link", { name: heading }));
+  await screen.findByRole("heading", { name: heading, level: 1 });
+  page.unmount();
+  open(path);
+  expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeVisible();
+  expect(authCalls()).toHaveLength(1);
 });
